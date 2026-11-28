@@ -1,0 +1,80 @@
+export const FORMAT_VERSION = 1;
+export const MAGIC_BYTES = 5;
+export const FILE_START_BYTES = MAGIC_BYTES + 1;
+export const CHUNK_HEAD_BYTES = 5;
+
+export const CHUNK = Object.freeze({ header: 1, string: 2, player: 3, frame: 4, event: 5 });
+
+export const FIELD_BIT = Object.freeze({ position: 0, delta: 1, velocity: 2, aim: 3, keys: 4, state: 5, hp: 6, gun: 7, control: 8, crouch: 9 });
+export const FIELD_BITS: readonly number[] = Object.freeze(Object.values(FIELD_BIT));
+export const PRESENT_BIT = Object.freeze({ fireKey: 10, limpKey: 11, onGround: 12 });
+
+export const KEY_BIT = Object.freeze({ left: 0, right: 1, up: 2, down: 3, fire: 4, limp: 5 });
+export const STATE_BIT = Object.freeze({ dead: 0, down: 1, onGround: 2, crouching: 3, vehicle: 4 });
+export const FRAME_FLAG_BIT = Object.freeze({ lowPhysics: 0 });
+
+export const EVENT_TAG = Object.freeze({ roundRestart: 1, death: 2, respawn: 3, playerLeft: 4, mark: 5, teleport: 6, end: 7 });
+export const SLOT_EVENT_TAGS: ReadonlySet<number> = new Set([EVENT_TAG.death, EVENT_TAG.respawn, EVENT_TAG.playerLeft, EVENT_TAG.teleport]);
+
+export const ROLE = Object.freeze({ player: 0, spectator: 1, singleplayer: 2 });
+export type Role = typeof ROLE[keyof typeof ROLE];
+
+export const POSITION_SCALE = 8;
+export const VELOCITY_SCALE = 100;
+export const CONTROL_SCALE = 100;
+export const CROUCH_SCALE = 100;
+export const STEP_SCALE = 1000;
+export const HP_PERCENT = 100;
+export const CROUCHING_FROM = 0.5;
+export const KEYFRAME_FRAMES = 60;
+export const TELEPORT_PX = 400;
+export const TELEPORT_UNITS = TELEPORT_PX * POSITION_SCALE;
+export const NO_GUN = 0xffff;
+export const NO_SLOT = -1;
+export const NO_VEHICLE = -1;
+export const LOGIN_HASH_BYTES = 8;
+export const RECORDS_PER_FRAME_CHUNK = 255;
+
+export const U8_MAX = 0xff;
+export const U16_MAX = 0xffff;
+export const U32_MAX = 0xffffffff;
+export const I8_MIN = -0x80;
+export const I8_MAX = 0x7f;
+export const I16_MIN = -0x8000;
+export const I16_MAX = 0x7fff;
+export const STRING_BYTES_MAX = U16_MAX;
+export const BYTE_BITS = 8;
+export const HEX_RADIX = 16;
+export const HEX_BYTE_WIDTH = 2;
+
+export const WRITER_START_BYTES = 256;
+export const GROWTH_FACTOR = 2;
+
+export const SHA256_BLOCK_BYTES = 64;
+export const SHA256_LENGTH_BYTES = 8;
+export const SHA256_WORDS = 64;
+export const SHA256_WORD_BYTES = 4;
+export const SHA256_STATE_WORDS = 8;
+export const SHA256_PAD_MARK = 0x80;
+export const SHA256_BITS_HIGH_SHIFT = 0x100000000;
+export const SHA256_INITIAL: readonly number[] = Object.freeze([
+  0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+]);
+export const SHA256_ROUND: readonly number[] = Object.freeze([
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+]);
+export const SHA256_SIGMA = Object.freeze({
+  smallZero: Object.freeze([7, 18, 3]),
+  smallOne: Object.freeze([17, 19, 10]),
+  bigZero: Object.freeze([2, 13, 22]),
+  bigOne: Object.freeze([6, 11, 25]),
+});
+export const SHA256_SCHEDULE_OFFSETS = Object.freeze({ far: 16, sigmaZero: 15, near: 7, sigmaOne: 2 });
+export const WORD_BITS = 32;

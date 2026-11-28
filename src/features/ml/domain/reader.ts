@@ -1,0 +1,125 @@
+import { CHUNK, CHUNK_HEAD_BYTES, EVENT_TAG, FIELD_BIT, FILE_START_BYTES, FORMAT_VERSION, LOGIN_HASH_BYTES, MAGIC_BYTES, SLOT_EVENT_TAGS, type Role } from '../constants.ts';
+import { MAGIC, NUMBER_KIND, type NumberKind } from '../keys.ts';
+import { DOMAIN_TEXT } from '../text.ts';
+import { ByteReader } from './bytes.ts';
+import { CHANGE_LAYOUT, DELTA_KIND, EMPTY_SAMPLE, SAMPLE_LAYOUT, hasBit, type EventEntry, type Header, type PlayerEntry, type Sample } from './format.ts';
+
+export type DecodedRecord = Readonly<{ slot: number; mask: number; sample: Sample }>;
+export type DecodedFrame = { frame: number; time: number; step: number; fps: number; flags: number; records: DecodedRecord[] };
+export type PlacedPlayer = PlayerEntry & Readonly<{ afterFrame: number }>;
+export type ParsedLog = Readonly<{
+  version: number;
+  header: Header | null;
+  strings: readonly string[];
+  players: readonly PlacedPlayer[];
+  frames: readonly DecodedFrame[];
+  events: readonly EventEntry[];
+  truncated: boolean;
+  bytes: number;
+}>;
+
+const READ_NUMBER: Readonly<Record<NumberKind, (reader: ByteReader) => number>> = Object.freeze({
+  [NUMBER_KIND.u8]: (reader: ByteReader) => reader.u8(),
+  [NUMBER_KIND.u16]: (reader: ByteReader) => reader.u16(),
+  [NUMBER_KIND.i16]: (reader: ByteReader) => reader.i16(),
+  [NUMBER_KIND.i32]: (reader: ByteReader) => reader.i32(),
+});
+
+const decoder = new TextDecoder();
+
+export function checkFileStart(bytes: Uint8Array): number {
+  if (bytes.length < FILE_START_BYTES || decoder.decode(bytes.subarray(0, MAGIC_BYTES)) !== MAGIC) throw new Error(DOMAIN_TEXT.notALog);
+  const version = bytes[MAGIC_BYTES] ?? 0;
+  if (version > FORMAT_VERSION) throw new Error(DOMAIN_TEXT.newerVersion(version, FORMAT_VERSION));
+  return version;
+}
+
+const readHeader = (reader: ByteReader): Header => ({
+  gameBuild: reader.string(),
+  mapId: reader.string(),
+  matchId: reader.string(),
+  role: reader.u8() as Role,
+  ranked: reader.u8() === 1,
+  startTime: reader.f64(),
+  localSlot: reader.i8(),
+  filter: reader.string(),
+  presentFields: reader.u16(),
+});
+
+function readRecord(reader: ByteReader, states: Map<number, Sample>): DecodedRecord {
+  const slot = reader.u8();
+  const mask = reader.u16();
+  const values: Record<string, number> = { ...(states.get(slot) ?? EMPTY_SAMPLE) };
+  const [position] = SAMPLE_LAYOUT;
+  if (position && hasBit(mask, FIELD_BIT.position)) for (const key of position.keys) values[key] = READ_NUMBER[position.kind](reader);
+  if (hasBit(mask, FIELD_BIT.delta)) {
+    values.x = (values.x ?? 0) + READ_NUMBER[DELTA_KIND](reader);
+    values.y = (values.y ?? 0) + READ_NUMBER[DELTA_KIND](reader);
+  }
+  for (const field of CHANGE_LAYOUT) {
+    if (!hasBit(mask, field.bit)) continue;
+    for (const key of field.keys) values[key] = READ_NUMBER[field.kind](reader);
+  }
+  const sample = values as unknown as Sample;
+  states.set(slot, sample);
+  return { slot, mask, sample };
+}
+
+function readEvent(reader: ByteReader): EventEntry {
+  const frame = reader.u32();
+  const tag = reader.u8();
+  if (SLOT_EVENT_TAGS.has(tag)) return { frame, tag, slot: reader.u8() };
+  if (tag === EVENT_TAG.mark) return { frame, tag, label: reader.string() };
+  return { frame, tag };
+}
+
+export function readLog(bytes: Uint8Array): ParsedLog {
+  const version = checkFileStart(bytes);
+  let header: Header | null = null;
+  const strings: string[] = [];
+  const players: PlacedPlayer[] = [];
+  const frames: DecodedFrame[] = [];
+  const events: EventEntry[] = [];
+  const states = new Map<number, Sample>();
+  let truncated = false;
+  let offset = FILE_START_BYTES;
+  const lastFrame = (): number => frames.at(-1)?.frame ?? -1;
+  while (offset < bytes.length) {
+    if (offset + CHUNK_HEAD_BYTES > bytes.length) {
+      truncated = true;
+      break;
+    }
+    const head = new ByteReader(bytes.subarray(offset, offset + CHUNK_HEAD_BYTES));
+    const type = head.u8();
+    const length = head.u32();
+    const end = offset + CHUNK_HEAD_BYTES + length;
+    if (end > bytes.length) {
+      truncated = true;
+      break;
+    }
+    const reader = new ByteReader(bytes.subarray(offset + CHUNK_HEAD_BYTES, end));
+    try {
+      if (type === CHUNK.header) header = readHeader(reader);
+      else if (type === CHUNK.string) strings[reader.u16()] = reader.string();
+      else if (type === CHUNK.player) players.push({ slot: reader.u8(), loginHash: reader.bytes(LOGIN_HASH_BYTES), team: reader.i16(), isLocal: reader.u8() === 1, afterFrame: lastFrame() });
+      else if (type === CHUNK.event) events.push(readEvent(reader));
+      else if (type === CHUNK.frame) {
+        const frame = reader.u32();
+        const time = reader.u32();
+        const step = reader.u16();
+        const fps = reader.u8();
+        const flags = reader.u8();
+        const count = reader.u8();
+        const previous = frames.at(-1);
+        const target = previous && previous.frame === frame ? previous : { frame, time, step, fps, flags, records: [] };
+        if (target !== previous) frames.push(target);
+        for (let index = 0; index < count; index++) target.records.push(readRecord(reader, states));
+      }
+    } catch {
+      truncated = true;
+      break;
+    }
+    offset = end;
+  }
+  return { version, header, strings, players, frames, events, truncated, bytes: bytes.length };
+}
