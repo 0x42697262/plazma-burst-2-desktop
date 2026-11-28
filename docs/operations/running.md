@@ -48,7 +48,7 @@ in `src/kernel/config/paths.ts`.
 | `data/remote-testers.json`, `data/remote-data/` | Remote play testers and their console settings |
 | `data/p2p-host.json`, `data/server.json`, `data/p2p-host-overrides.json` | The player-hosted host's settings ([p2p host](p2p-host.md)) |
 | `data/netlogs/` | Network logs ([netlog](../features/netlog.md)); they hold logins |
-| `data/ml/` | Movement recordings ([ml](../features/ml.md)); logins only as a hash |
+| `data/movelogs/` | Movement recordings ([movelog](../features/movelog.md)); logins only as a hash |
 | `data/fingerprint/` (Sad Burst 2: `fingerprint.sadburst/`, `fingerprint.sadburst-erich5/`) | The main server's fingerprinter versions |
 | `data/screenshots/` | Screenshots |
 | `data/server/` | The private server: `server.json`, its certificate and bans; its maps are in `data/maps/` ([private server](private-server.md)) |

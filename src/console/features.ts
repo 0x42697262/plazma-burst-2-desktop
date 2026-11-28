@@ -3,7 +3,7 @@ import type { ConsoleFeature, CommandDefinition, ConsoleTick, FrameHook, FrameOv
 import type { ListSection } from './kernel/list-sections.ts';
 import { isCapabilityOn, isFeatureOn } from './flags.ts';
 import { netlogConsole } from '#features/netlog/console.ts';
-import { mlConsole } from '#features/ml/console.ts';
+import { movelogConsole } from '#features/movelog/console.ts';
 import { serverListConsole } from '#features/server_list/console.ts';
 import { fingerprintConsole } from '#features/fingerprint/console.ts';
 import { screenshotConsole } from '#features/screenshot/console.ts';
@@ -33,7 +33,7 @@ import { diagnosticsConsole } from '#features/diagnostics/console.ts';
 
 export const CONSOLE_FEATURES: readonly ConsoleFeature[] = Object.freeze([
   netlogConsole,
-  mlConsole,
+  movelogConsole,
   fingerprintConsole,
   serverListConsole,
   screenshotConsole,

@@ -24,7 +24,7 @@ export const FEATURE_DESCRIPTION: Readonly<Record<FeatureId, string>> = Object.f
   [FEATURE.fps]: 'fps: the game\'s FPS, physics quality and logic, as its Esc menu sets them',
   [FEATURE.screenshot]: 'Screenshots of the game window',
   [FEATURE.netlog]: 'The network recorder and its logs in data/netlogs/',
-  [FEATURE.ml]: 'The movement recorder for training bots and its binary logs in data/ml/',
+  [FEATURE.movelog]: 'The movement recorder and its binary logs in data/movelogs/',
   [FEATURE.fingerprint]: 'Keeping and running the main server\'s browser fingerprinter',
   [FEATURE.lobbyTaskGuard]: 'Stop a private server\'s lobby from running code in the page (RELIABLE_TASK)',
   [FEATURE.scanBypass]: 'The anti-cheat scan report and the server-side check guard',

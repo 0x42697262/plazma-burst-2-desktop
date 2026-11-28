@@ -21,11 +21,11 @@ export const ROUTE_NAME = Object.freeze({
   netsaves: 'netsaves',
   netsave: 'netsave',
   netsaveBackups: 'netsavebackups',
-  mlAppend: 'mlappend',
-  mlList: 'mllist',
-  mlInfo: 'mlinfo',
-  mlDump: 'mldump',
-  mlDelete: 'mldelete',
+  movelogAppend: 'movelogappend',
+  movelogList: 'moveloglist',
+  movelogInfo: 'moveloginfo',
+  movelogDump: 'movelogdump',
+  movelogDelete: 'movelogdelete',
 });
 
 export const MAP_MARKER = Object.freeze({
