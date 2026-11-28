@@ -32,6 +32,7 @@ export const TELEPORT_UNITS = TELEPORT_PX * POSITION_SCALE;
 export const NO_GUN = 0xffff;
 export const NO_SLOT = -1;
 export const NO_VEHICLE = -1;
+export const NO_WEAPON = -1;
 export const LOGIN_HASH_BYTES = 8;
 export const RECORDS_PER_FRAME_CHUNK = 255;
 
@@ -78,3 +79,24 @@ export const SHA256_SIGMA = Object.freeze({
 });
 export const SHA256_SCHEDULE_OFFSETS = Object.freeze({ far: 16, sigmaZero: 15, near: 7, sigmaOne: 2 });
 export const WORD_BITS = 32;
+
+export const I32_MIN = -0x80000000;
+export const I32_MAX = 0x7fffffff;
+export const FLUSH_MS = 1000;
+export const TICK_ERRORS_SHOWN = 3;
+export const PENDING_BYTES_MAX = 4 * 1024 * 1024;
+export const POST_BYTES_MAX = 16 * 1024 * 1024;
+export const MILLISECONDS_PER_SECOND = 1000;
+export const SAFE_MAP_NAME_MAX = 60;
+export const RECORDING_ID_RADIX = 36;
+export const DUMP_LIMIT_DEFAULT = 200;
+export const DUMP_LIMIT_MAX = 5000;
+export const POSITION_DECIMALS = 3;
+export const VELOCITY_DECIMALS = 2;
+export const STEP_DECIMALS = 3;
+export const SECONDS_DECIMALS = 3;
+export const CONTROL_DECIMALS = 2;
+export const KILOBYTE = 1024;
+export const SIZE_DECIMALS = 1;
+export const FIRST_ATTEMPT = 1;
+export const ACTIVE_MS = 5000;

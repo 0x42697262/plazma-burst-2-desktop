@@ -1,6 +1,7 @@
 import { EVENT_TAG } from '../constants.ts';
 import type { Header } from './format.ts';
 import type { ParsedLog } from './reader.ts';
+import { hexOf } from './login-hash.ts';
 
 export type Gap = Readonly<{ after: number; missing: number; ms: number }>;
 export type Mark = Readonly<{ frame: number; label: string }>;
@@ -50,5 +51,13 @@ export function summarize(log: ParsedLog): LogSummary {
     marks: log.events.filter((event) => event.tag === EVENT_TAG.mark).map((event) => ({ frame: event.frame, label: event.label ?? '' })),
     ended: log.events.some((event) => event.tag === EVENT_TAG.end),
     truncated: log.truncated,
+  };
+}
+
+export function infoOf(file: string, log: ParsedLog) {
+  return {
+    file,
+    ...summarize(log),
+    players: log.players.map((player) => ({ slot: player.slot, loginHash: hexOf(player.loginHash), team: player.team, isLocal: player.isLocal, afterFrame: player.afterFrame })),
   };
 }

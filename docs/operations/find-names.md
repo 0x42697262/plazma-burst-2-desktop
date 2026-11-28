@@ -81,6 +81,11 @@ String constants are matched as literals: the game keeps them in `_strings.js` a
 ### Input, chat, multiplayer, map
 
 - `mapId`: The map being loaded or played: a campaign level ("c31a") or a custom map ID, set as the load starts, before the built-in levels table is looked up.
+### Movement log (src/features/ml/)
+
+- `charFiring`: The local player's fire flag, set from `mouseHeld` each frame (`frame2.js:33884-33896` in v1769098419); the state message sets the same flag on every other player's character (`flash.js:1538`).
+- `charLimp`: The local player's limp flag, copied from `ragdollKey` (X) for your character only (`frame2.js:37374-37377`); the state message sets it for the others from part 17 (`flash.js:1643`).
+
 ### Level end
 
 

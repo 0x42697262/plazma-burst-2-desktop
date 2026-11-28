@@ -27,6 +27,8 @@ export const GAME_FIELDS = Object.freeze({
   AIM: field(NAMES.aimAngle),
   FACING: field(NAMES.facing),
   VEHICLE: field(NAMES.charVehicle),
+  FIRING: field(NAMES.charFiring),
+  LIMP: field(NAMES.charLimp),
   HUMAN: field(NAMES.charHuman),
   HEAD_HP: field(NAMES.headHp),
   HEAD_OFF: field(NAMES.headOff),

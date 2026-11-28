@@ -2,4 +2,64 @@ export const DOMAIN_TEXT = Object.freeze({
   pastEnd: (offset: number, wanted: number, length: number) => `read past the end: ${wanted} bytes at ${offset} of ${length}`,
   notALog: 'not an ML log: the file does not start with PB2ML',
   newerVersion: (version: number, known: number) => `format version ${version} is newer than this reader (${known})`,
+  noSelectors: 'no players given: write me, a slot number, or a login or nickname, separated by commas',
+});
+
+export const RECORDER_TEXT = Object.freeze({
+  alreadyRecording: 'already recording: "ml stop" first',
+  notInLevel: 'not in a match or level: start one, or use "ml start --keep" to start with the next one',
+  notRecording: 'not recording: "ml start" first',
+});
+
+const signed = (value: number) => (value >= 0 ? `+${value}` : String(value));
+
+export const NAMES_TEXT = Object.freeze({
+  keys: Object.freeze(['left', 'right', 'up', 'down', 'fire', 'limp']),
+  states: Object.freeze(['dead', 'down', 'ground', 'crouching', 'vehicle']),
+  roles: Object.freeze(['player', 'spectator', 'singleplayer']),
+  fields: Object.freeze(['position', 'position change', 'velocity', 'aim', 'keys', 'state', 'HP', 'gun', 'body control', 'crouch', 'fire key', 'limp key', 'on the ground']),
+  events: Object.freeze({ 1: 'round restart', 2: 'death', 3: 'respawn', 4: 'player left', 5: 'mark', 6: 'teleport', 7: 'end of recording' } as Readonly<Record<number, string>>),
+  unknown: (value: number) => `#${value}`,
+  none: 'none',
+  joiner: '+',
+  listJoiner: ', ',
+});
+
+export const DUMP_TEXT = Object.freeze({
+  header: (file: string, version: number, build: string, mapId: string, role: string, started: string, filter: string) => `${file}: format ${version}, game ${build || '?'}, map ${mapId || '?'}, ${role}, started ${started}, filter ${filter}`,
+  match: (matchId: string, ranked: boolean, localSlot: number) => `  match ${matchId || '-'}${ranked ? ', ranked' : ''}, your slot ${localSlot < 0 ? 'none' : localSlot}`,
+  present: (present: string, missing: string) => `  fields: ${present}${missing ? ` (not readable: ${missing})` : ''}`,
+  noHeader: '(no header)',
+  player: (slot: number, hash: string, team: number, isLocal: boolean) => `player: slot ${slot}, login #${hash}, team ${team}${isLocal ? ' (you)' : ''}`,
+  frame: (frame: number, seconds: string, step: string, fps: number, isLow: boolean, records: number) => `frame ${frame}  +${seconds} s  step ${step}  ${fps || '?'} fps  ${isLow ? 'LOW' : 'HIGH'}  ${records} record${records === 1 ? '' : 's'}`,
+  record: (slot: number, absolute: boolean, parts: readonly string[]) => `  slot ${slot}${absolute ? ' abs' : ''} ${parts.join(' ')}`,
+  position: (positionX: string, positionY: string) => `pos ${positionX},${positionY}`,
+  velocity: (velocityX: string, velocityY: string) => `vel ${velocityX},${velocityY}`,
+  aim: (aimX: number, aimY: number) => `aim ${signed(aimX)},${signed(aimY)}`,
+  keys: (keys: string) => `keys ${keys}`,
+  state: (state: string) => `state ${state}`,
+  hp: (hp: number) => `hp ${hp}%`,
+  gun: (gun: string) => `gun ${gun}`,
+  noGun: 'none',
+  control: (control: string) => `control ${control}`,
+  crouch: (crouch: string) => `crouch ${crouch}`,
+  slotEvent: (name: string, slot: number) => `  event: ${name}, slot ${slot}`,
+  markEvent: (label: string) => `  event: mark "${label}"`,
+  plainEvent: (name: string) => `  event: ${name}`,
+  limited: (limit: number) => `(stopped after ${limit} records: --limit N shows more)`,
+  truncated: '(the file ends inside a chunk: the app stopped while writing; everything before it is above)',
+});
+
+export const FILE_TEXT = Object.freeze({
+  fileName: (stamp: string, map: string, attempt: number) => `${stamp}_${map}${attempt > 1 ? `-${attempt}` : ''}`,
+  badRecording: 'bad recording id',
+  badFile: 'not a recording file name (<date>_<time>_<map>.pb2ml)',
+  noSuchFile: (file: string) => `no recording ${file}`,
+  tooLarge: (max: number) => `too large: at most ${max} bytes at once`,
+  stillWriting: (file: string) => `${file} is being written: "ml stop" first`,
+  writeFailed: (message: string) => `ML log not written: ${message}`,
+});
+
+export const ROUTE_TEXT = Object.freeze({
+  notAvailable: 'not available in remote play',
 });

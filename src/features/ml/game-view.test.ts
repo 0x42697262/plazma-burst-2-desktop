@@ -1,0 +1,35 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { bootConsole } from '#console/testing/fake-game.fixture.ts';
+import { FIELD_BIT, PRESENT_BIT } from './constants.ts';
+
+test('the game view reads every character the game has, with its keys, fire and limp flags and the gun in hand', async () => {
+  const game = await bootConsole();
+  const { gameView } = await import('./adapters/game.ts');
+  const { G, N, chars } = game;
+  const me = chars[0];
+  Object.assign(me, { tox: 1.5, toy: -2, tarx: me.x + 40, tary: me.y - 10, sit: 0.75, login: 'Someone', [N.moveIntentX]: -1, [N.moveIntentY]: 1, [N.charFiring]: true, [N.charLimp]: true, curwea: 0 });
+  G[N.guns] = [{ model: 'gun_rifle' }];
+  G[N.playerDt] = 0.5;
+  G[N.fpsChoice] = 3;
+  G[N.lowPhysics] = true;
+  chars[1][N.connSpectator] = true;
+  const readings = gameView.characters();
+  assert.ok(!readings.some((reading) => reading.slot === 1), 'a spectator has no body to record');
+  const mine = readings.find((reading) => reading.slot === 0);
+  assert.ok(mine);
+  assert.equal(mine.isLocal, true);
+  assert.equal(mine.login, 'Someone');
+  assert.deepEqual([mine.vx, mine.vy, mine.aimX - mine.x, mine.aimY - mine.y, mine.moveX, mine.moveY, mine.firing, mine.limp, mine.crouch, mine.gunModel], [1.5, -2, 40, -10, -1, 1, true, true, 0.75, 'gun_rifle']);
+  assert.equal(gameView.inLevel(), true);
+  assert.equal(gameView.step(), 0.5);
+  assert.equal(gameView.fps(), 60);
+  assert.equal(gameView.lowPhysics(), true);
+  assert.equal(gameView.gameBuild(), 'vTEST');
+  const present = gameView.presentFields();
+  for (const bit of [FIELD_BIT.keys, FIELD_BIT.control, PRESENT_BIT.fireKey, PRESENT_BIT.limpKey]) assert.ok(present & (1 << bit), String(bit));
+  G[N.spectating] = true;
+  assert.ok(!gameView.characters().some((reading) => reading.slot === 0), 'your own character is left out while you spectate');
+  G[N.spectating] = false;
+  delete chars[1][N.connSpectator];
+});

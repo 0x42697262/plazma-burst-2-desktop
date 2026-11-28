@@ -18,6 +18,7 @@ export const DATA_DIR = path.join(USER_ROOT, DATA_FOLDER_NAME);
 export const FEATURES_FILE = path.join(DATA_DIR, 'features.json');
 export const SERVER_DATA_DIR = path.join(DATA_DIR, 'server');
 export const NETLOG_DIR = path.join(DATA_DIR, 'netlogs');
+export const ML_DIR = path.join(DATA_DIR, 'ml');
 export const SCREENSHOT_DIR = path.join(DATA_DIR, 'screenshots');
 export const REMOTE_TESTER_DATA_DIR = path.join(DATA_DIR, 'remote-data');
 
