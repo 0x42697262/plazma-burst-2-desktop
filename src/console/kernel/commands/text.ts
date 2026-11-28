@@ -40,6 +40,7 @@ export const HELP_TEXT = Object.freeze({
   also: (spellings: readonly string[]) => `  Also: ${spellings.join(', ')}`,
   onOff: (extraValues: readonly string[]) => ['on', 'off', ...extraValues].join(' / '),
   keyName: 'a key name (as in "bind"), or off',
+  textValue: 'text, one word',
   wholeNumber: 'whole number',
   number: 'number',
   range: (min: number, max: number | undefined) => ` from ${min} to ${max ?? ''}`,

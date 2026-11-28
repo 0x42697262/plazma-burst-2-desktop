@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createLogger } from '#kernel/log/logger.ts';
+import { createDevRouter } from '#wrapper/http/router.ts';
 import { StatusError } from '#wrapper/http/status-error.ts';
 import { createRecordingFiles } from './adapters/recording-files.ts';
 import { mlRoutes } from './entry/routes.ts';
@@ -63,18 +64,19 @@ test('a recording is one file, made with its first chunks, named by date, time a
     await assert.rejects(files.read('nope.pb2ml'), (error: Error) => error instanceof StatusError && error.status === 404);
     const listed = await files.list();
     assert.deepEqual(listed.map((entry) => [entry.file, entry.mapId, entry.frames, entry.players, entry.ended, entry.active]), [
-      ['2026-11-01_05-30-12_jeka01_selfboost_x.pb2ml', 'jeka01-selfboost', 4, 2, true, true],
+      ['2026-11-01_05-30-12_jeka01_selfboost_x.pb2ml', 'jeka01-selfboost', 4, 2, true, false],
       ['2026-11-01_05-30-12_jeka01_selfboost_x-2.pb2ml', 'jeka01-selfboost', 2, 2, false, true],
     ]);
-    await assert.rejects(files.remove('2026-11-01_05-30-12_jeka01_selfboost_x.pb2ml'), (error: Error) => error instanceof StatusError && error.status === 409);
+    await assert.rejects(files.remove('2026-11-01_05-30-12_jeka01_selfboost_x-2.pb2ml'), (error: Error) => error instanceof StatusError && error.status === 409, 'written to just now and not ended');
+    await files.remove('2026-11-01_05-30-12_jeka01_selfboost_x.pb2ml');
+    assert.deepEqual(fs.readdirSync(context.dir), ['2026-11-01_05-30-12_jeka01_selfboost_x-2.pb2ml'], 'an ended recording can be deleted at once');
   } finally { context.cleanup(); }
 });
 
 test('the routes: append, list, info, dump and delete; remote testers are refused', async () => {
   const context = setup();
   try {
-    let clock = T0.getTime();
-    const files = createRecordingFiles({ dir: context.dir, now: () => new Date(clock) });
+    const files = createRecordingFiles({ dir: context.dir, now: () => T0 });
     const routes = Object.fromEntries(mlRoutes({ files, log: createLogger('error', quiet) }).map((route) => [route.name, route]));
     const call = async (name: string, query: string, init: RequestInit = {}, requestContext = {}) => {
       const request = new Request(`https://example.test/__dev/${name}?${query}`, init);
@@ -110,11 +112,24 @@ test('the routes: append, list, info, dump and delete; remote testers are refuse
     assert.match(dump.at(-1) ?? '', /stopped after 3 records/);
     assert.ok(!dump.some((line) => /slot 2 /.test(line)), '--slot 0 shows slot 0 only');
 
-    assert.equal((await call('mldelete', `file=${file}`, { method: 'POST' }))?.status, 409, 'still being written');
-    clock += 60_000;
     assert.equal((await call('mldelete', `file=${file}`))?.status, 404, 'only POST deletes');
     assert.equal((await call('mldelete', `file=${file}`, { method: 'POST' }))?.status, 200);
     assert.deepEqual(fs.readdirSync(context.dir), []);
     assert.equal((await call('mlinfo', `file=${file}`))?.status, 404);
+  } finally { context.cleanup(); }
+});
+
+test('with the ml flag off, its routes are not served and nothing is written', async () => {
+  const context = setup();
+  try {
+    const files = createRecordingFiles({ dir: context.dir, now: () => T0 });
+    const router = createDevRouter([{ id: 'ml', routes: mlRoutes({ files, log: createLogger('error', quiet) }) }], (id) => id !== 'ml');
+    const [body] = await recordedBytes(2);
+    const request = new Request('https://example.test/__dev/mlappend?recording=r1&map=m', { method: 'POST', body: body?.slice().buffer });
+    assert.equal(await router('mlappend', request, new URL(request.url), {}), null);
+    assert.deepEqual(fs.readdirSync(context.dir), []);
+    const without = Object.fromEntries(mlRoutes({ files, log: createLogger('error', quiet), record: false }).map((route) => [route.name, route]));
+    assert.equal(without.mlappend, undefined, 'without ml.record there is no append route');
+    assert.ok(without.mllist, 'ml.files still lists');
   } finally { context.cleanup(); }
 });

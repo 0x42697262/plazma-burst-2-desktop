@@ -5,7 +5,7 @@ import { isFeatureOn } from '../../flags.ts';
 import { settings } from '../state/store.ts';
 import { findCommand, findSubcommand, findSubcommandAnywhere, helpEntries, findHelpEntry, type CommandDefinition, type CommandHelp, type HelpEntry } from './registry.ts';
 import { ARG_WIDTH, EXAMPLE_WIDTH, NEAR_SHOWN, USAGE_WIDTH } from './constants.ts';
-import { BOOL_TYPE, HELP_COMMAND, INT_TYPE, KEY_JOIN, KEY_TYPE, SOURCE_DEFAULT, SOURCE_YOURS, WHITESPACE } from './keys.ts';
+import { BOOL_TYPE, HELP_COMMAND, INT_TYPE, KEY_JOIN, KEY_TYPE, SOURCE_DEFAULT, SOURCE_YOURS, TEXT_TYPE, WHITESPACE } from './keys.ts';
 import { HELP_TEXT as TEXT, REGISTRY_TEXT } from './text.ts';
 
 export const CLIENT_TAG: Segment = [TEXT.clientTag, COLOR.warn, true];
@@ -58,6 +58,7 @@ function printEntry(entry: HelpEntry | undefined): void {
 function rangeOf(spec: SettingSpec): string {
   if (spec.type === BOOL_TYPE) return TEXT.onOff(spec.extraValues ?? []);
   if (spec.type === KEY_TYPE) return TEXT.keyName;
+  if (spec.type === TEXT_TYPE) return TEXT.textValue;
   const kind = spec.type === INT_TYPE ? TEXT.wholeNumber : TEXT.number;
   return kind + (spec.min === undefined ? '' : TEXT.range(spec.min, spec.max));
 }

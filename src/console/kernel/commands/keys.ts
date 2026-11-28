@@ -11,6 +11,7 @@ export const MODIFIERS_ONLY = /^((ctrl|control|ctl|alt|option|shift)\+)*$/i;
 export const KEY_TYPE = 'key';
 export const BOOL_TYPE = 'bool';
 export const INT_TYPE = 'int';
+export const TEXT_TYPE = 'text';
 export const RESET_WORDS: readonly string[] = Object.freeze(['default', 'reset', 'unset']);
 export const SOURCE_YOURS = 'yours';
 export const SOURCE_DEFAULT = 'default';

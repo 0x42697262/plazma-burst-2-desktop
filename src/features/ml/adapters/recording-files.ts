@@ -106,15 +106,15 @@ export function createRecordingFiles({ dir, now = () => new Date() }: { dir: str
     for (const file of names.filter(isLogFileName).sort().reverse()) {
       const bytes = await readBytes(file).catch(() => null);
       if (!bytes) continue;
-      const base = { file, size: bytes.length, active: writing.has(file) };
+      const base = { file, size: bytes.length };
       try {
         const summary = summarize(readLog(bytes));
         entries.push({
-          ...base, mapId: summary.header?.mapId ?? '', durationMs: summary.durationMs, players: summary.slots.length, frames: summary.frames,
+          ...base, active: writing.has(file) && !summary.ended, mapId: summary.header?.mapId ?? '', durationMs: summary.durationMs, players: summary.slots.length, frames: summary.frames,
           ended: summary.ended, truncated: summary.truncated, problem: null,
         });
       } catch (error) {
-        entries.push({ ...base, mapId: '', durationMs: 0, players: 0, frames: 0, ended: false, truncated: false, problem: (error as Error).message });
+        entries.push({ ...base, active: writing.has(file), mapId: '', durationMs: 0, players: 0, frames: 0, ended: false, truncated: false, problem: (error as Error).message });
       }
     }
     return entries;
@@ -122,7 +122,7 @@ export function createRecordingFiles({ dir, now = () => new Date() }: { dir: str
 
   async function remove(file: string): Promise<void> {
     const target = pathOf(file);
-    if (active().has(file)) throw new StatusError(FILE_TEXT.stillWriting(file), STATUS.conflict);
+    if (active().has(file) && !summarize(await read(file)).ended) throw new StatusError(FILE_TEXT.stillWriting(file), STATUS.conflict);
     for (const [recording, writer] of writers) if (writer.file === file) writers.delete(recording);
     try {
       await fs.unlink(target);

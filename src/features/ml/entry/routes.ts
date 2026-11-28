@@ -13,7 +13,7 @@ import { dumpLines } from '../domain/dump.ts';
 import { infoOf } from '../domain/summary.ts';
 import type { RecordingFiles } from '../adapters/recording-files.ts';
 
-export type MlRouteDeps = Readonly<{ files: RecordingFiles; log: Logger }>;
+export type MlRouteDeps = Readonly<{ files: RecordingFiles; log: Logger; record?: boolean; read?: boolean }>;
 
 type Handler = (request: Request, url: URL) => Promise<Response>;
 
@@ -33,7 +33,7 @@ const localOnly = (handle: Handler) => async (request: Request, url: URL, contex
   }
 };
 
-export function mlRoutes({ files, log }: MlRouteDeps): DevRoute[] {
+export function mlRoutes({ files, log, record = true, read = true }: MlRouteDeps): DevRoute[] {
   const fileOf = (url: URL): string => url.searchParams.get(QUERY.file) ?? '';
 
   async function append(request: Request, url: URL): Promise<Response> {
@@ -68,11 +68,12 @@ export function mlRoutes({ files, log }: MlRouteDeps): DevRoute[] {
     return jsonResponse({ deleted: file });
   };
 
-  return [
-    { name: ROUTE_NAME.mlAppend, handle: localOnly(append) },
+  const recordRoutes: DevRoute[] = [{ name: ROUTE_NAME.mlAppend, handle: localOnly(append) }];
+  const readRoutes: DevRoute[] = [
     { name: ROUTE_NAME.mlList, handle: localOnly(list) },
     { name: ROUTE_NAME.mlInfo, handle: localOnly(info) },
     { name: ROUTE_NAME.mlDump, handle: localOnly(dump) },
     { name: ROUTE_NAME.mlDelete, handle: localOnly(remove) },
   ];
+  return [...(record ? recordRoutes : []), ...(read ? readRoutes : [])];
 }

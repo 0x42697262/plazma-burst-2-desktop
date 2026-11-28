@@ -35,7 +35,7 @@ export const GAME_KEYS: Readonly<Record<string, string>> = Object.freeze({
   f4: 'game key', f5: 'quick save', f9: 'quick load', mouse1: 'shoot',
 });
 
-export const SETTING_TYPE = Object.freeze({ bool: 'bool', number: 'number', int: 'int', key: 'key' } as const);
+export const SETTING_TYPE = Object.freeze({ bool: 'bool', number: 'number', int: 'int', key: 'key', text: 'text' } as const);
 export type SettingType = typeof SETTING_TYPE[keyof typeof SETTING_TYPE];
 export const GROUP = Object.freeze({
   player: 'player', world: 'world', bullets: 'bullets', gun: 'gun', console: 'console', maps: 'maps', network: 'network',

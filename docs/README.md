@@ -37,6 +37,7 @@
 - [map-cache.md](features/map-cache.md): `map_cache`, local maps and the map cache
 - [map-editor.md](features/map-editor.md): `map_editor`, the in-game map editor
 - [netlog.md](features/netlog.md): `netlog`, the network recorder
+- [ml.md](features/ml.md): `ml`, the movement recorder for training bots
 - [p2p-host.md](features/p2p-host.md): `p2p_host`, the player-hosted dedicated host
 - [settings-guard.md](features/settings-guard.md): `settings_guard`, asking before a risky bind is saved
 - [teleport.md](features/teleport.md): `teleport`, `tp`

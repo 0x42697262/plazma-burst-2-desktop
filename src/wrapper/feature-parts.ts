@@ -11,6 +11,7 @@ type FeatureFactory = (deps: WrapperDeps) => WrapperFeature;
 
 export type WrapperParts = Readonly<Partial<{
   netlogWrapper: FeatureFactory;
+  mlWrapper: FeatureFactory;
   fingerprintWrapper: FeatureFactory;
   networkSaveWrapper: FeatureFactory;
   screenshotWrapper: FeatureFactory;

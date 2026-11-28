@@ -1,4 +1,5 @@
 export const GAME_WIDTH = 800;
+export const FPS_BY_CHOICE: Readonly<Record<number, number>> = Object.freeze({ 1: 20, 2: 30, 3: 60 });
 export const GAME_HEIGHT = 400;
 export const BODY_MIDDLE = 41;
 export const ENTER_KEY_CODE = 13;

@@ -38,3 +38,11 @@ export const PAGE_HIDE_EVENT = 'pagehide';
 
 export const QUERY = Object.freeze({ recording: 'recording', map: 'map', file: 'file', slot: 'slot', limit: 'limit' });
 export const LINE_BREAK = '\n';
+
+export const COMMAND = Object.freeze({ name: 'ml' });
+export const SETTING = Object.freeze({ auto: 'ml_auto', maps: 'ml_maps' });
+export const START_OPTION = Object.freeze({ keep: 'keep', only: 'only', except: 'except' });
+export const DUMP_OPTION = Object.freeze({ slot: 'slot', limit: 'limit' });
+export const LIST_NUMBER = /^\d+$/;
+export const WORD_JOIN = ' ';
+export const DATA_ML_FOLDER = 'data/ml/';

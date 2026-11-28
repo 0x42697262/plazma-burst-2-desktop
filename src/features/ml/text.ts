@@ -1,3 +1,5 @@
+import { KILOBYTE, SIZE_DECIMALS } from './constants.ts';
+
 export const DOMAIN_TEXT = Object.freeze({
   pastEnd: (offset: number, wanted: number, length: number) => `read past the end: ${wanted} bytes at ${offset} of ${length}`,
   notALog: 'not an ML log: the file does not start with PB2ML',
@@ -63,3 +65,10 @@ export const FILE_TEXT = Object.freeze({
 export const ROUTE_TEXT = Object.freeze({
   notAvailable: 'not available in remote play',
 });
+
+export const SIZE_TEXT = Object.freeze({
+  size: (bytes: number) => (bytes < KILOBYTE ? `${bytes} B` : `${(bytes / KILOBYTE).toFixed(SIZE_DECIMALS)} KB`),
+  usage: (usage: string) => `usage: ${usage}`,
+});
+
+export const HOOK_NAME = Object.freeze({ frame: 'ML recorder', flush: 'ML recorder writing' });

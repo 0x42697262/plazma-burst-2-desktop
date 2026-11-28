@@ -74,6 +74,7 @@ export function parseValue(key: string, raw: unknown): boolean | number | string
     const meansNoKey = raw === false || FALSE_WORDS.includes(lowered) || lowered === NO_KEY_WORD;
     return meansNoKey ? false : parseKeyName(raw);
   }
+  if (spec.type === SETTING_TYPE.text) return stringOf(raw);
   const value = Number(raw);
   if (!Number.isFinite(value)) throw new Error(TEXT.expectsNumber(key));
   if (spec.type === SETTING_TYPE.int && !Number.isInteger(value)) throw new Error(TEXT.expectsWholeNumber(key));

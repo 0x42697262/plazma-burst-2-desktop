@@ -3,7 +3,7 @@ import { GAME_FIELDS } from '#console/kernel/game/fields.ts';
 import { LEVEL_FRAME } from '#console/kernel/game/keys.ts';
 import { currentMapId } from '#console/kernel/game/level.ts';
 import { rankedMatch } from '#console/kernel/overrides/server-checks.ts';
-import { FPS_BY_CHOICE } from '#features/fps/index.ts';
+import { FPS_BY_CHOICE } from '#console/kernel/game/constants.ts';
 import { NO_VEHICLE, NO_WEAPON } from '../constants.ts';
 import { LOADING_FRAME } from '../keys.ts';
 import { presentFieldsOf, type CharacterReading } from '../domain/sample.ts';
