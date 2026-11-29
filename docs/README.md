@@ -30,6 +30,7 @@
 - [free-camera.md](features/free-camera.md): `freecam`, move the view without moving your character
 - [game-chat.md](features/game-chat.md): `game_chat`, the game's own chat commands
 - [guns.md](features/guns.md): `guns`, the gun list, give and drop
+- [weapon-swap.md](features/weapon-swap.md): `weapon_swap`, `gunswap` and `autodefib`
 - [js-eval.md](features/js-eval.md): `js_eval`, running JavaScript in the page
 - [lobby-task-guard.md](features/lobby-task-guard.md): `lobby_task_guard`, no code from a private server's lobby
 - [login.md](features/login.md): `login`
