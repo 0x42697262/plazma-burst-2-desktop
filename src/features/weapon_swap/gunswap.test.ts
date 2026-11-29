@@ -344,3 +344,27 @@ test('autodefib_team fires one shot for a teammate in reach who is down or dead,
   Object.assign(friend, was, { [names.dying]: false });
   defib.ready = true;
 });
+
+test('autodefib stays on when you leave the level, and heals in the next one', () => {
+  const { game, globals, names, player, pressed } = armed();
+  game.run('set autodefib_once off');
+  game.run('autodefib --off');
+  player.hea = 100;
+  player.hmax = 100;
+  player[names.dying] = false;
+  game.run('autodefib --on');
+  game.frame();
+  globals.stage.currentFrameLabel = 'menu';
+  game.frame();
+  globals.stage.currentFrameLabel = 'gaming';
+  game.frame();
+  assert.match(game.run('autodefib').join('\n'), /Auto defib is on/, 'still on after the level ended');
+  player.hea = 20;
+  player[names.dying] = true;
+  game.frame();
+  assert.deepEqual(pressed, [6], 'knocked down in the next level: the defibrillator');
+  game.run('autodefib --off');
+  player[names.dying] = false;
+  player.hea = 130;
+  game.run('unset autodefib_once');
+});

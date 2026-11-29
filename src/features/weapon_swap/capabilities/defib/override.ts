@@ -43,6 +43,14 @@ export function stopDefib(): void {
   defib.active = false;
 }
 
+function leaveLevel(): void {
+  finish(false);
+  defib.wasDown = false;
+  defib.wasTriggered = false;
+  defib.pending = false;
+  defib.shotFor.clear();
+}
+
 const needsHeal = (gun: ArmedGun): boolean => wantsHeal(bodyOf(), healRules(), gun.kind === AREA_HEAL_KIND);
 
 function rememberSlot(): void {
@@ -150,4 +158,4 @@ function trackTrigger(): void {
   defib.wasTriggered = triggered;
 }
 
-export const defibOverride: FrameOverride = Object.freeze({ name: OVERRIDE_NAME.defib, capability: CAPABILITY.weaponSwap.defib, apply, cleanup: stopDefib });
+export const defibOverride: FrameOverride = Object.freeze({ name: OVERRIDE_NAME.defib, capability: CAPABILITY.weaponSwap.defib, apply, cleanup: leaveLevel });

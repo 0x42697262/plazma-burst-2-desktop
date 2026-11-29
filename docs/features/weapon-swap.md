@@ -91,6 +91,9 @@ rifle fires until the slow gun is ready, the slow gun fires once, and it is back
 | `autodefib --on [--when critical\|low\|both] [--at <percent>]` | start; `--when` sets `autodefib_when`, `--at` sets `autodefib_at` |
 | `autodefib --off`, `--toggle` | stop (it prints how many shots it fired, and how many for teammates), or switch it |
 
+It stays on until `autodefib --off`. Leaving a level (a match ending, a map change) ends a heal
+in progress and lets go of the fire button, not autodefib.
+
 ### When the defibrillator heals you
 
 Verified in the game by calling its heal (`frame2.js:5222`) on your character, 300 maximum:
