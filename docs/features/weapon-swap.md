@@ -42,27 +42,34 @@ that will be ready by the time a switch ends (the held gun only if it is ready n
 is, it takes the one that fires soonest, counting the switch. With a rifle and a slow gun, the
 rifle fires until the slow gun is ready, the slow gun fires once, and it is back to the rifle.
 
-- **Guns that reload only in hand.** Some guns send their reload back when they are not held:
-  a frame of their animation checks `curwea` and rewinds (`scripts/guns.js`, for example the
-  light railgun's frame 15 back to 10). Holstered, their reload stops at that frame. Found
-  with that check: `gun_sniper`, `gun_railgun` (light), `gun_rl`, `gun_rl0`, `gun_pixel_rl`,
+- **Guns with checkpoints.** Some guns send their reload back when it passes a checkpoint frame
+  while they are not held: that frame checks `curwea` and rewinds (`scripts/guns.js`; the sniper
+  rifle has checkpoints at frames 15, 34 and 54, each back to 10). Between checkpoints they
+  reload holstered like any gun. Verified in the game: held at frame 15, the sniper rifle went
+  on holstered from 15 to 33, then went back to 10 at 34, where it was not held. Found with
+  that check: `gun_sniper`, `gun_railgun` (light), `gun_rl`, `gun_rl0`, `gun_pixel_rl`,
   `lostmydollar_rpg`, `gun_real_shotgun`, `gun_glock`, `gun_m4a1`,
   `thetoppestkek_shotgun_nxs25` and `darkstar_1_cs_ragequit`; the heavy railgun has none.
-  `gunswap` reads the check from the gun's own frames, switches to such a gun once its
-  holstered part is done (in its order, like any other), and keeps it until it fires, since
-  switching away sends the reload back. `gunswap plan` shows how long it needs in hand.
-- **Is it worth the time in hand?** While such a gun charges in hand nothing fires, so
-  `gunswap` switches to it only when it passes every limit below; `gunswap plan` marks the
-  ones it skips and why. A ready gun needs no time in hand and is never skipped.
+  `gunswap` reads the checkpoints from the gun's own frames and holds such a gun only from
+  about 2 ticks before each one until it is passed, then goes back to firing the others. A
+  checkpoint that would come due before a switched-to gun could fire is held first.
+  `gunswap plan` shows `hold in` for the next checkpoint and how many holds a reload takes.
+- **One shot per swap.** After a switch, the game blocks firing for the draw delay. A gun
+  `gunswap` switched to for a shot stays held until it has fired once (or about 280 ms have
+  passed without a shot), so a gun that is ready during that delay does not take its turn.
+- **Are the holds worth it?** During a hold nothing fires: about 2 ticks before the checkpoint
+  plus the draw delay back, about 4.5 ticks (150 ms) a checkpoint. `gunswap` uses such a gun
+  only when it passes every limit below; `gunswap plan` marks the ones it skips and why. A
+  ready gun needs no hold and is never skipped.
 
   | Setting | Skips the gun when | Default |
   |---|---|---|
-  | `gunswap_hand_worth` | its shot is worth less than this many times what your best other gun (power per reload) fires during its time in hand | 1, break-even; 0 never skips |
-  | `gunswap_hand_max` | it needs longer in hand than this, in milliseconds | 0, no limit |
-  | `gunswap_hand_share` | its part in hand is more than this share of its whole reload | 1, no limit |
+  | `gunswap_hand_worth` | its shot is worth less than this many times what your best other gun (power per reload) fires during its holds | 1, break-even; 0 never skips |
+  | `gunswap_hand_max` | its holds add up to more than this a reload, in milliseconds | 0, no limit |
+  | `gunswap_hand_share` | its holds are more than this share of its whole reload | 1, no limit |
 
-  With the Alien Rifle (1.6 every 333 ms), the sniper rifle (5.0, about 1.3-1.5 s in hand)
-  loses about 1-2 a shot and is skipped; the rocket launcher (2.5, 233 ms in hand) is used.
+  With the Alien Rifle (1.6 every 333 ms), the sniper rifle (5.0, 3 holds, about 450 ms) costs
+  about 2.2 of rifle fire a shot and is used; the rocket launcher (2.5, 1 hold) too.
 - **One gun per slot.** Picking up a gun in a slot you already fill replaces it (the sniper
   rifle and both railguns share slot 4), so `gunswap` only ever sees one gun per slot.
 - **Order** (`gunswap_order`): `reload`, the default, puts the longest reload first; `damage`
