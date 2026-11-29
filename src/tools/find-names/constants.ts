@@ -101,6 +101,8 @@ export const RULES: readonly Rule[] = Object.freeze([
     re: String.raw`if\(⟨guns⟩\[i\]\.⟨ID⟩>=⟨guns⟩\[i\]\.totalFrames\)` },
   { file: 'frame2', keys: ['gunKind'], what: ['gun property: what a shot is (7 = the area heal of the defibrillator)'],
     re: String.raw`\(mc\["curwea"\]!=-1&&⟨guns⟩\[mc\["curwea"\]\]\.⟨ID⟩==7\)` },
+  { file: 'frame2', keys: ['gunBullet'], what: ['gun property: the bullet it fires (41 = the healing pellet)'],
+    re: String.raw`if\(⟨_⟩\.⟨gunKind⟩==0\|\|⟨_⟩\.⟨gunKind⟩==5\|\|⟨_⟩\.⟨gunKind⟩==2\|\|⟨_⟩\.⟨ID⟩==9\)` },
   { file: 'frame2', keys: ['charDrawDelay'], what: ['character property: draw delay after a weapon switch, 1 at the switch, down 0.4 a tick; it fires only at 0'],
     re: String.raw`if\(⟨chars⟩\[a\]\["hea"\]>0\)\s*\{\s*⟨chars⟩\[a\]\.⟨ID⟩=1;` },
   { file: 'frame2', keys: ['gunRecoil'], what: ['gun property: recoil multiplier'],

@@ -47,6 +47,7 @@ export const GAME_FIELDS = Object.freeze({
   G_FIXED: field(NAMES.gunFixed),
   G_RELOAD: field(NAMES.gunReload),
   G_KIND: field(NAMES.gunKind),
+  G_BULLET: field(NAMES.gunBullet),
   DRAW_DELAY: field(NAMES.charDrawDelay),
   G_PT_A: field(NAMES.gunPtA),
   G_PT_B: field(NAMES.gunPtB),
