@@ -50,21 +50,49 @@ rifle fires until the slow gun is ready, the slow gun fires once, and it is back
 
 | Command | Does |
 |---|---|
-| `autodefib` | whether it is on, the threshold, whether pellets are allowed, and the heal gun carried |
-| `autodefib --on [--at <percent>]` | start; `--at` sets `autodefib_at` |
+| `autodefib` | whether it is on, when it heals, whether crawling counts, whether pellets are allowed, and the heal gun carried |
+| `autodefib --on [--when critical\|low\|both] [--at <percent>]` | start; `--when` sets `autodefib_when`, `--at` sets `autodefib_at` |
 | `autodefib --off`, `--toggle` | stop (it prints how many heals it made), or switch it |
 
-Every tick, while on: when your health is below `autodefib_at` percent of your maximum (40 by
-default) and the heal gun is ready, it switches to it, holds fire until the gun has fired,
-then lets fire go back to how it was and switches back to the gun you had. It waits for the
-reload before the next heal, and gives up after about a second if the shot never comes.
+### When the defibrillator heals you
 
-- **Which gun:** the area defibrillator (`gun_defibrillator`, shot kind 7), which heals around
-  you. The Medic Pistol (`lazyrain_heal_pistol`, slot 6) shoots pellets that heal whom they hit,
-  so it is used only with `autodefib_pellet on` and no area defibrillator carried. Grenade
-  launchers in slot 6 are never used.
-- **With `gunswap`:** both share one controller of the held gun. A heal takes it over; `gunswap`
-  waits and goes on after.
+Verified in the game by calling its heal (`frame2.js:5222`) on your character, 300 maximum:
+
+| Your state at 40 HP | After one heal |
+|---|---|
+| standing | 40: no heal |
+| knocked down | 55 |
+| hit by a Medic Pistol pellet | 55 |
+
+- The area heal runs only on someone with no health left or knocked down (`frame2.js:5245`),
+  adds 15 times the gun's power, and stops at half the maximum.
+- You cannot switch weapons with no health left (`frame2.js:27552`), so for yourself it works
+  only while you are knocked down with health left. Knocked down, your health drains 0.1 a
+  tick (`frame2.js:36933-36944`).
+- A heal stands you up, except with broken legs or arms (`frame2.js:5269-5293`): then you stay
+  down and crawl. Broken arms cannot fire.
+- The Medic Pistol's pellets (bullet model 41, `frame2.js:32793`) heal at any health, up to
+  the full maximum, but whom they hit.
+
+### Settings
+
+- `autodefib_when`: `critical` heals while you are knocked down with health left; `low` below
+  `autodefib_at` percent (40 by default), which with the area defibrillator counts only while
+  you are down; `both`, the default, is either.
+- `autodefib_broken`: on by default. Crawling with broken legs heals too; a heal does not mend
+  them, so it fires every reload up to half your health. Off leaves crawling alone.
+- `autodefib_pellet`: off by default. Lets it use the Medic Pistol (`lazyrain_heal_pistol`, slot
+  6) when you carry no area defibrillator, one shot each time. Grenade launchers in slot 6 are
+  never used.
+
+### Each tick
+
+While it should heal and the heal gun is ready, it switches to it and holds fire. After a shot
+it lets fire go and, with the area defibrillator, stays for the next shot while you still need
+it. Then it switches back to the gun you last held (the game puts your gun away when you are
+knocked down, so it remembers the one before). It gives up after about a second if the shot
+never comes. It shares one controller with `gunswap`: a heal takes it over, and `gunswap` goes
+on after.
 
 ## With the flag off
 
