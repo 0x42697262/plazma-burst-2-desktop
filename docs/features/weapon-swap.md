@@ -17,8 +17,14 @@ switching guns quickly is a common player trick, and each switch is a press of t
   (`charDrawDelay`) to 1. It goes down 0.4 a tick and the gun fires only at 0
   (`frame2.js:35510`, `:35909`), so a switch costs about 2.5 ticks.
 
-`find-names` finds `gunReload`, `gunKind` (what a shot is: 7 is the defibrillator's area heal)
-and `charDrawDelay`.
+`find-names` finds `gunReload`, `gunKind` (what a shot is: 7 is the defibrillator's area heal),
+`gunBullet` (the bullet it fires: 41 is the healing pellet) and `charDrawDelay`.
+
+**By what a gun is, not by its slot.** A gun's slot is a property of the gun (`gunSlot`), and a
+map or a client can change it: a rifle can be in slot 6, a defibrillator in slot 2. Both
+commands read each carried gun's slot every tick and press the key of the slot it is in now.
+The heal guns are told by what they fire: the area defibrillator by its kind (7), the Medic
+Pistol by its bullet (41).
 
 ## `gunswap`
 
@@ -62,7 +68,8 @@ rifle fires until the slow gun is ready, the slow gun fires once, and it is back
 - **Order** (`gunswap_order`): `reload`, the default, puts the longest reload first; `damage`
   puts the most power per shot first (power times pellets).
 - **Slots** (`gunswap_slots`): digits such as `2,9,3`. Empty, the default, is every gun you
-  carry except slot 6, the defibrillator slot, and items (slot below 1). Vehicle guns
+  carry except the heal guns, in whichever slot they are, and items (slot below 1). A slot
+  you list is used whatever gun is in it. Vehicle guns
   (`gunFixed`) are never used.
 - **Binds:** `bind --hold mouse1 "gunswap --fire"` swaps and fires while the left button is
   held, and lets go with it. `bind --toggle shift+g "gunswap --on" "gunswap --off"` switches it.
@@ -104,9 +111,9 @@ Verified in the game by calling its heal (`frame2.js:5222`) on your character, 3
   you are down; `both`, the default, is either.
 - `autodefib_broken`: on by default. Crawling with broken legs heals too; a heal does not mend
   them, so it fires every reload up to half your health. Off leaves crawling alone.
-- `autodefib_pellet`: off by default. Lets it use the Medic Pistol (`lazyrain_heal_pistol`, slot
-  6) when you carry no area defibrillator, one shot each time. Grenade launchers in slot 6 are
-  never used.
+- `autodefib_pellet`: off by default. Lets it use the Medic Pistol (`lazyrain_heal_pistol`, or
+  any gun that fires the healing pellet, in any slot) when you carry no area defibrillator, one
+  shot each time. Grenade launchers and other guns in slot 6 are never used.
 
 ### Each tick
 
