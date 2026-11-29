@@ -48,3 +48,4 @@ export const VAR_WRITE_TYPES: ReadonlySet<number> = new Set([
   434, 435, 436, 454, 463, 471, 472, 474, 484, 495, 496, 497, 508, 509, 510, 531, 544,
   552, 555,
 ]);
+export const DEFAULT_ZOOM = 1;

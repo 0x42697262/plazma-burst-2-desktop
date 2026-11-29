@@ -1,5 +1,5 @@
 import { escapeRe } from '../core/words.ts';
-import { DEFAULT_PARENT_SCALE, ENTER_KEY_CODE, GAME_HEIGHT, GAME_WIDTH, NO_CAMERA_TARGET } from './constants.ts';
+import { DEFAULT_PARENT_SCALE, DEFAULT_ZOOM, ENTER_KEY_CODE, GAME_HEIGHT, GAME_WIDTH, NO_CAMERA_TARGET } from './constants.ts';
 import {
   ENTER, GAME_GLOBAL, GLOBAL_FLAG, LEVEL_FRAME, LOCKED_NAMED, NET, SCRIPT_FRAME, STATE_KEYS, UNKNOWN_COUNT, gunModelPattern, gunSlotPattern, type NameKey,
 } from './keys.ts';
@@ -98,8 +98,9 @@ export const game = {
   moveCamera: (shiftX: number, shiftY: number): void => {
     const camera = world();
     if (!camera) return;
-    camera.x += shiftX;
-    camera.y += shiftY;
+    const zoom = numberOf(read('zoom'), DEFAULT_ZOOM);
+    camera.x += shiftX * zoom;
+    camera.y += shiftY * zoom;
     camera.clearMCInterpolationData();
     (readGlobal(GAME_GLOBAL.wallLayer) as Camera).clearMCInterpolationData();
     (readGlobal(GAME_GLOBAL.frontLayer) as Camera).clearMCInterpolationData();
