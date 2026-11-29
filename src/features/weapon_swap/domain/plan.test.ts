@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { nextSlot, ordered, parseSlots, type ArmedGun } from './plan.ts';
 
 const gun = (slot: number, reloadTicks: number, extra: Partial<ArmedGun> = {}): ArmedGun => ({
-  index: slot * 10, slot, model: `gun_${slot}`, ready: true, remaining: 0, reloadTicks, power: 1, kind: 0, ...extra,
+  index: slot * 10, slot, model: `gun_${slot}`, ready: true, remaining: 0, held: 0, handTicks: 0, reloadTicks, power: 1, kind: 0, ...extra,
 });
 const rifle = gun(2, 3);
 const heavy = gun(9, 30, { power: 5 });
@@ -23,6 +23,18 @@ test('the slow gun fires whenever it is ready; the fast one fills the gaps', () 
   assert.equal(plan([{ ...rifle, ready: false, remaining: 1 }, { ...heavy, ready: false, remaining: 9 }], rifle.index), 2);
   assert.equal(plan([{ ...rifle, ready: false, remaining: 9 }, { ...heavy, ready: false, remaining: 4 }], rifle.index), 9, 'none soon: the one that fires first counting the switch');
   assert.equal(plan([], -1), null);
+});
+
+test('a gun that reloads only in hand is switched to once its holstered part is done, and kept until it fires', () => {
+  const plan = (guns: ArmedGun[], current: number) => nextSlot({ guns, current, order: 'reload', drawTicks: 2.5 });
+  const sniper = gun(9, 60, { handTicks: 40 });
+  const charging = { ...sniper, ready: false, remaining: 5, held: 40 };
+  assert.equal(plan([rifle, charging], rifle.index), 2, 'its holstered part is still running: the rifle');
+  const primed = { ...sniper, ready: false, remaining: 0, held: 40 };
+  assert.equal(plan([rifle, primed], rifle.index), 9, 'primed: switch to it, though it needs 40 ticks in hand');
+  assert.equal(plan([rifle, { ...primed, held: 20 }], sniper.index), 9, 'charging in hand: stay, leaving would send it back');
+  assert.equal(plan([rifle, { ...sniper, ready: false, remaining: 30, held: 40 }], sniper.index), 2, 'it fired: back to the rifle while it reloads holstered');
+  assert.equal(plan([{ ...rifle, ready: false, remaining: 9 }, { ...sniper, ready: false, remaining: 30, held: 40 }], rifle.index), 2, 'none soon: the rifle fires first');
 });
 
 test('a slot list is digits from 1 to 9, without repeats', () => {

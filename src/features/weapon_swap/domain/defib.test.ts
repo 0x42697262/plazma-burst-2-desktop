@@ -4,7 +4,7 @@ import { healGunOf, wantsHeal, type Body, type HealRules } from './defib.ts';
 import type { ArmedGun } from './plan.ts';
 
 const gun = (slot: number, kind: number, extra: Partial<ArmedGun> = {}): ArmedGun => ({
-  index: slot, slot, model: `gun_${slot}_${kind}`, ready: true, remaining: 0, reloadTicks: 10, power: 1, kind, ...extra,
+  index: slot, slot, model: `gun_${slot}_${kind}`, ready: true, remaining: 0, held: 0, handTicks: 0, reloadTicks: 10, power: 1, kind, ...extra,
 });
 const body = (extra: Partial<Body> = {}): Body => ({ hp: 100, maxHp: 300, down: false, legsBroken: false, armsBroken: false, ...extra });
 const rules = (extra: Partial<HealRules> = {}): HealRules => ({ when: 'both', atPercent: 40, broken: true, ...extra });

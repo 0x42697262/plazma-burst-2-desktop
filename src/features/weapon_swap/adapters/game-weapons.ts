@@ -2,13 +2,14 @@ import { game } from '#console/kernel/game/bindings.ts';
 import { GAME_FIELDS } from '#console/kernel/game/fields.ts';
 import { PICKED_BY } from '#console/kernel/game/keys.ts';
 import { DIGIT_KEY_CODE_ZERO, FIRST_RELOAD_FRAME, NO_GUN } from '../constants.ts';
-import { ALIVE_FIELD, CURRENT_GUN_FIELD, DIGIT_CODE_PREFIX, MODEL_FIELD, POWER_FIELD, READY_FIELD, TOTAL_FRAMES_FIELD } from '../keys.ts';
+import { ALIVE_FIELD, CURRENT_GUN_FIELD, DIGIT_CODE_PREFIX, FRAMES_FIELD, MODEL_FIELD, POWER_FIELD, READY_FIELD, TOTAL_FRAMES_FIELD } from '../keys.ts';
+import { chargeOf, type Charge } from '../domain/charge.ts';
 import type { ArmedGun } from '../domain/plan.ts';
 import type { Body } from '../domain/defib.ts';
 
 type Bag = Record<string, unknown>;
 type WeaponBindings = Readonly<{
-  guns(): unknown[]; me(): number; chars(): unknown[] | null; gunName(model: unknown): string; isMouseHeld(): boolean;
+  guns(): unknown[]; me(): number; gunScripts(): Record<string, unknown>; chars(): unknown[] | null; gunName(model: unknown): string; isMouseHeld(): boolean;
   holdKeys(held: Partial<Record<'mouse', boolean>>): void; tapKey(keyCode: number, key: string, code: string): void;
 }>;
 
@@ -18,13 +19,32 @@ const bagOf = (value: unknown): Bag | null => (value && typeof value === 'object
 
 export const me = (): Bag | null => bagOf(bind.chars()?.[bind.me()]);
 
+const charges = new Map<string, Charge | null>();
+
+function chargeOfModel(model: string): Charge | null {
+  if (!charges.has(model)) {
+    try {
+      charges.set(model, chargeOf(bagOf(bind.gunScripts()[model])?.[FRAMES_FIELD]));
+    } catch {
+      charges.set(model, null);
+    }
+  }
+  return charges.get(model) ?? null;
+}
+
 export function armedOf(gun: Bag, index: number): ArmedGun {
   const rate = numberOf(gun[GAME_FIELDS.G_RATE], 1) || 1;
   const total = numberOf(gun[TOTAL_FRAMES_FIELD], FIRST_RELOAD_FRAME);
   const ready = gun[READY_FIELD] === true;
+  const model = typeof gun[MODEL_FIELD] === 'string' ? gun[MODEL_FIELD] : '';
+  const progress = numberOf(gun[GAME_FIELDS.G_RELOAD], FIRST_RELOAD_FRAME);
+  const charge = chargeOfModel(model);
+  const handStart = charge ? Math.min(charge.start, total) : total;
   return {
-    index, slot: numberOf(gun[GAME_FIELDS.G_SLOT], NO_GUN), model: typeof gun[MODEL_FIELD] === 'string' ? gun[MODEL_FIELD] : '', ready,
-    remaining: ready ? 0 : Math.max(0, (total - numberOf(gun[GAME_FIELDS.G_RELOAD], FIRST_RELOAD_FRAME)) / rate),
+    index, slot: numberOf(gun[GAME_FIELDS.G_SLOT], NO_GUN), model, ready,
+    remaining: ready ? 0 : Math.max(0, (handStart - progress) / rate),
+    held: ready ? 0 : Math.max(0, (total - Math.max(progress, handStart)) / rate),
+    handTicks: Math.max(0, (total - handStart) / rate),
     reloadTicks: Math.max(0, (total - FIRST_RELOAD_FRAME) / rate),
     power: numberOf(gun[POWER_FIELD], 1) * Math.max(1, numberOf(gun[GAME_FIELDS.G_PELLETS], 1)),
     kind: numberOf(gun[GAME_FIELDS.G_KIND], NO_GUN),

@@ -14,3 +14,5 @@ export const DIGIT_CODE_PREFIX = 'Digit';
 export const SLOT_JOIN = ',';
 export const HEAL_WHEN = Object.freeze({ critical: 'critical', low: 'low', both: 'both' } as const);
 export type HealWhen = (typeof HEAL_WHEN)[keyof typeof HEAL_WHEN];
+export const HELD_CHECK = /\.picken_by\]\[[^\]]+\]\s*!=\s*this\.[^)\s]+\)\s*\{?\s*this\.gotoAndPlay\((\d+)\)/;
+export const FRAMES_FIELD = 'frames';

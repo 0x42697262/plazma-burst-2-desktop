@@ -95,6 +95,7 @@ test('gunswap plan lists the guns in swap order with their reload times; argumen
   assert.match(errorsOf(game.run('gunswap --on --start 0'))[0] ?? '', /"0" is not a weapon slot/);
   game.run('set gunswap_order damage');
   assert.match(game.run('gunswap').join('\n'), /the most power first/);
+  game.run('unset gunswap_order');
 });
 
 test('autodefib heals while you are knocked down: every reload until it is no longer needed, then back to your last gun', () => {
@@ -175,4 +176,31 @@ test('autodefib leaves the Medic Pistol alone unless pellets are allowed, and gu
   game.run('unset autodefib_pellet');
   assert.equal(globals[names.mouseHeld], false);
   player.hea = 130;
+});
+
+test('gunswap uses a gun that reloads only in hand: once its holstered part is done, and it keeps it until it fires', () => {
+  const { game, globals, names, player, pressed } = armed();
+  const check = `if(this.picken_by==-1||MovieClip(root).$c[this.picken_by]["curwea"]!=this.$i)\n{\nthis.gotoAndPlay(10);\nthis.$p=10;\n}`;
+  globals.Guns = { ...globals.Guns, gun_class_scripts: { ...globals.Guns?.gun_class_scripts, gun_sniper_test: { frames: { 1: 'function setup(){}', 15: check, 34: check } } } };
+  const guns = globals[names.guns] as Record<string, unknown>[];
+  const sniper: Record<string, unknown> = { ...guns[0], model: 'gun_sniper_test', totalFrames: 60, [names.gunSlot]: 8, ready: false, [names.gunReload]: 5 };
+  guns.push(sniper);
+  game.run('set gunswap_slots 2,8');
+  game.run('gunswap --on --fire');
+  game.frame();
+  assert.deepEqual(pressed, [], 'holstered part not done: the rifle stays');
+  sniper[names.gunReload] = 10;
+  game.frame();
+  assert.equal(player.curwea, 3, 'primed: the sniper');
+  sniper[names.gunReload] = 30;
+  game.frame();
+  assert.equal(player.curwea, 3, 'charging in hand: kept, though the rifle is ready');
+  assert.match(game.run('gunswap plan').join('\n'), /8 {2}name of gun_sniper_test {2}reload 1933 ms {2}needs 1000 ms in hand {2}power 1\.0/);
+  Object.assign(sniper, { ready: false, [names.gunReload]: 2 });
+  game.frame();
+  assert.equal(player.curwea, 0, 'it fired: back to the rifle while its holstered part runs');
+  assert.deepEqual(pressed, [8, 2]);
+  game.run('gunswap --off');
+  game.run('unset gunswap_slots');
+  guns.pop();
 });

@@ -5,7 +5,7 @@ import { takeValueOptions } from '#console/kernel/core/args.ts';
 import { MIN_SWAP_GUNS, MS_PER_TICK, POWER_DECIMALS } from '../../constants.ts';
 import { ORDER, SLOT_JOIN, SLOT_LIST_SEPARATOR } from '../../keys.ts';
 import { carriedGuns, gunName, me } from '../../adapters/game-weapons.ts';
-import { ordered, parseSlots } from '../../domain/plan.ts';
+import { ordered, parseSlots, type ArmedGun } from '../../domain/plan.ts';
 import { COMMAND, RUN_OPTION } from './keys.ts';
 import { cycle } from './state.ts';
 import { orderSetting, slotsSetting, swappedGuns } from './guns.ts';
@@ -16,6 +16,12 @@ import { TEXT } from './text.ts';
 const msOf = (ticks: number): string => TEXT.milliseconds(Math.round(ticks * MS_PER_TICK));
 const orderText = (): string => (orderSetting() === ORDER.damage ? TEXT.orderDamage : TEXT.orderReload);
 
+function stateOf(gun: ArmedGun): string {
+  if (gun.ready) return TEXT.ready;
+  if (gun.handTicks <= 0) return TEXT.reloading(msOf(gun.remaining));
+  return gun.remaining > 0 ? TEXT.priming(msOf(gun.remaining), msOf(gun.held)) : TEXT.primed(msOf(gun.held));
+}
+
 function plan(): void {
   if (!me()) throw new Error(TEXT.noLevel);
   const guns = ordered(swappedGuns(slotsSetting()), orderSetting());
@@ -24,9 +30,8 @@ function plan(): void {
     return;
   }
   print(TEXT.planTitle(guns.length), COLOR.title);
-  for (const gun of guns) {
-    print(TEXT.planRow(gun.slot, gunName(gun.model), msOf(gun.reloadTicks), gun.ready ? TEXT.ready : TEXT.reloading(msOf(gun.remaining)), gun.power.toFixed(POWER_DECIMALS)));
-  }
+  for (const gun of guns) print(TEXT.planRow(gun.slot, gunName(gun.model), msOf(gun.reloadTicks), stateOf(gun), gun.power.toFixed(POWER_DECIMALS)));
+  if (guns.some((gun) => gun.handTicks > 0)) print(TEXT.handNote, COLOR.hint);
   const used = new Set(guns.map((gun) => gun.index));
   const leftOut = carriedGuns().filter((gun) => !used.has(gun.index)).map((gun) => String(gun.slot));
   if (leftOut.length) print(TEXT.planLeftOut(leftOut.join(SLOT_JOIN)), COLOR.muted);
