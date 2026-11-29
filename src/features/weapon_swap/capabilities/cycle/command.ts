@@ -2,14 +2,14 @@ import { CAPABILITY } from '#shared/features/keys.ts';
 import { print } from '#console/kernel/ui/log.ts';
 import { COLOR } from '#console/kernel/core/keys.ts';
 import { takeValueOptions } from '#console/kernel/core/args.ts';
-import { MIN_SWAP_GUNS, MS_PER_TICK, POWER_DECIMALS } from '../../constants.ts';
+import { MIN_SWAP_GUNS, MS_PER_TICK, NO_GUN, POWER_DECIMALS } from '../../constants.ts';
 import { HAND_SKIP, ORDER, SLOT_JOIN, SLOT_LIST_SEPARATOR } from '../../keys.ts';
 import { carriedGuns, gunName, me } from '../../adapters/game-weapons.ts';
 import { ordered, parseSlots, type ArmedGun } from '../../domain/plan.ts';
 import { COMMAND, RUN_OPTION } from './keys.ts';
 import { cycle } from './state.ts';
 import { handRules, orderSetting, slotsSetting, swappedGuns } from './guns.ts';
-import { handSkip, type HandSkip } from '../../domain/hand.ts';
+import { handSkip, handTicksOf, type HandSkip } from '../../domain/hand.ts';
 import { stopCycle } from './override.ts';
 import { TEXT } from './text.ts';
 
@@ -25,8 +25,7 @@ function skipText(skipped: HandSkip): string {
 
 function stateOf(gun: ArmedGun): string {
   if (gun.ready) return TEXT.ready;
-  if (gun.handTicks <= 0) return TEXT.reloading(msOf(gun.remaining));
-  return gun.remaining > 0 ? TEXT.priming(msOf(gun.remaining), msOf(gun.held)) : TEXT.primed(msOf(gun.held));
+  return gun.visit ? TEXT.holdIn(msOf(gun.remaining)) : TEXT.reloading(msOf(gun.remaining));
 }
 
 function plan(): void {
@@ -40,9 +39,10 @@ function plan(): void {
   const rules = handRules();
   for (const gun of guns) {
     const skipped = handSkip(gun, guns, rules);
-    print(TEXT.planRow(gun.slot, gunName(gun.model), msOf(gun.reloadTicks), stateOf(gun), gun.power.toFixed(POWER_DECIMALS)) + (skipped ? skipText(skipped) : ''), skipped ? COLOR.muted : undefined);
+    const holds = gun.checks > 0 ? TEXT.holds(gun.checks, msOf(handTicksOf(gun))) : '';
+    print(TEXT.planRow(gun.slot, gunName(gun.model), msOf(gun.reloadTicks), stateOf(gun), gun.power.toFixed(POWER_DECIMALS)) + holds + (skipped ? skipText(skipped) : ''), skipped ? COLOR.muted : undefined);
   }
-  if (guns.some((gun) => gun.handTicks > 0)) print(TEXT.handNote, COLOR.hint);
+  if (guns.some((gun) => gun.checks > 0)) print(TEXT.handNote, COLOR.hint);
   const used = new Set(guns.map((gun) => gun.index));
   const leftOut = carriedGuns().filter((gun) => !used.has(gun.index)).map((gun) => String(gun.slot));
   if (leftOut.length) print(TEXT.planLeftOut(leftOut.join(SLOT_JOIN)), COLOR.muted);
@@ -56,6 +56,8 @@ function start(holdsFire: boolean, startSlot: number | null): void {
   cycle.holdsFire = holdsFire;
   cycle.start = startSlot;
   cycle.startDone = startSlot === null;
+  cycle.lastGun = NO_GUN;
+  cycle.fired = false;
   cycle.active = true;
   print(TEXT.started(guns.length, orderText()), COLOR.ok);
   if (guns.length < MIN_SWAP_GUNS) print(TEXT.tooFew(guns.length), COLOR.warn);

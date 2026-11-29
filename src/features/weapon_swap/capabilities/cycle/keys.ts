@@ -20,14 +20,14 @@ export const SETTINGS: Readonly<Record<string, KeySpec>> = Object.freeze({
   },
   [SETTING.handWorth]: {
     capability: CYCLE, type: SETTING_TYPE.number, group: GROUP.gun, min: 0, max: 10, default: 1, example: '1.5',
-    desc: 'For a gun that reloads only in hand: gunswap switches to it only when its shot is worth this many times what your other guns would fire while it charges. 1 (the default) is break-even, 1.5 needs 50% more, 0 always switches',
+    desc: 'For a gun with checkpoints (it must be held for a moment at each): gunswap uses it only when its shot is worth this many times what your other guns would fire during those holds. 1 (the default) is break-even, 1.5 needs 50% more, 0 always',
   },
   [SETTING.handMax]: {
     capability: CYCLE, type: SETTING_TYPE.int, group: GROUP.gun, min: 0, max: 10000, default: 0, example: '800',
-    desc: 'For a gun that reloads only in hand: skip it when it needs longer than this in hand, in milliseconds. 0 (the default) is no limit',
+    desc: 'For a gun with checkpoints: skip it when its holds add up to more than this a reload, in milliseconds. 0 (the default) is no limit',
   },
   [SETTING.handShare]: {
     capability: CYCLE, type: SETTING_TYPE.number, group: GROUP.gun, min: 0.05, max: 1, default: 1, example: '0.5',
-    desc: 'For a gun that reloads only in hand: skip it when the part in hand is more than this share of its whole reload. 1 (the default) is no limit',
+    desc: 'For a gun with checkpoints: skip it when its holds are more than this share of its whole reload. 1 (the default) is no limit',
   },
 });

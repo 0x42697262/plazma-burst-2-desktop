@@ -13,3 +13,6 @@ export const MIN_SWAP_GUNS = 2;
 export const POWER_DECIMALS = 1;
 export const HOLSTER_SLOT = 0;
 export const AREA_HEAL_CAP = 0.5;
+export const VISIT_LEAD_TICKS = 2;
+export const VISIT_COST_TICKS = VISIT_LEAD_TICKS + DRAW_TICKS;
+export const STUCK_TICKS = DRAW_TICKS + 6;
