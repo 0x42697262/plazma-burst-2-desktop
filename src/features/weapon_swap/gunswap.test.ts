@@ -97,25 +97,58 @@ test('gunswap plan lists the guns in swap order with their reload times; argumen
   assert.match(game.run('gunswap').join('\n'), /the most power first/);
 });
 
-test('autodefib switches to the area defibrillator below the threshold, fires it once and switches back', () => {
+test('autodefib heals while you are knocked down: every reload until it is no longer needed, then back to your last gun', () => {
   const { game, globals, names, player, defib, pressed } = armed();
   game.run('autodefib --off');
-  player.hea = 100;
-  player.hmax = 100;
-  assert.ok(game.run('autodefib --on --at 40').includes('Auto defib on: below 40% health.'));
-  game.frame();
-  assert.deepEqual(pressed, [], 'healthy: nothing');
   player.hea = 30;
+  player.hmax = 100;
+  player[names.dying] = false;
+  assert.ok(game.run('autodefib --on').includes('Auto defib on: when knocked down or below 40% health.'));
   game.frame();
-  assert.equal(player.curwea, 2, 'low: the defibrillator');
+  assert.deepEqual(pressed, [], 'standing at 30%: the area defibrillator would not heal you');
+  player[names.dying] = true;
+  player.curwea = -1;
+  game.frame();
+  assert.equal(player.curwea, 2, 'knocked down: the defibrillator, though the game put your gun away');
   assert.equal(globals[names.mouseHeld], true, 'and fire held');
-  Object.assign(defib, { ready: false, [names.gunReload]: 2 });
+  Object.assign(defib, { ready: false });
   game.frame();
-  assert.equal(player.curwea, 0, 'fired: back to the rifle');
-  assert.equal(globals[names.mouseHeld], false, 'fire as it was');
+  assert.equal(player.curwea, 2, 'still needed: it stays for the next shot');
+  assert.equal(globals[names.mouseHeld], false, 'fire let go while it reloads');
+  Object.assign(defib, { ready: true });
   game.frame();
-  assert.deepEqual(pressed, [6, 2], 'it waits for the reload before the next heal');
-  assert.ok(game.run('autodefib --off').includes('Auto defib off (1 heals).'));
+  assert.equal(globals[names.mouseHeld], true, 'ready again: fires again');
+  Object.assign(defib, { ready: false });
+  player.hea = 55;
+  game.frame();
+  assert.equal(player.curwea, 0, 'half the maximum: back to the rifle you last held');
+  assert.equal(globals[names.mouseHeld], false);
+  assert.ok(game.run('autodefib --off').includes('Auto defib off (2 heals).'));
+  player[names.dying] = false;
+  player.hea = 130;
+});
+
+test('autodefib_broken off leaves crawling with broken legs alone; broken arms never heal; --when critical ignores low', () => {
+  const { game, names, player, pressed } = armed();
+  game.run('autodefib --off');
+  player.hea = 20;
+  player.hmax = 100;
+  player[names.dying] = true;
+  player[names.legsBroken] = true;
+  game.run('set autodefib_broken off');
+  game.run('autodefib --on');
+  game.frame();
+  assert.deepEqual(pressed, [], 'crawling: left alone');
+  game.run('unset autodefib_broken');
+  player[names.legsBroken] = false;
+  player[names.armsBroken] = true;
+  game.frame();
+  assert.deepEqual(pressed, [], 'broken arms cannot fire');
+  player[names.armsBroken] = false;
+  player[names.dying] = false;
+  assert.match(game.run('autodefib --when critical').join('\n'), /Auto defib is on: when knocked down, crawling included/);
+  game.run('autodefib --off');
+  game.run('unset autodefib_when');
   player.hea = 130;
 });
 

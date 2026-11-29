@@ -1,27 +1,44 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { healGunOf, isLow } from './defib.ts';
+import { healGunOf, wantsHeal, type Body, type HealRules } from './defib.ts';
 import type { ArmedGun } from './plan.ts';
 
 const gun = (slot: number, kind: number, extra: Partial<ArmedGun> = {}): ArmedGun => ({
   index: slot, slot, model: `gun_${slot}_${kind}`, ready: true, remaining: 0, reloadTicks: 10, power: 1, kind, ...extra,
 });
+const body = (extra: Partial<Body> = {}): Body => ({ hp: 100, maxHp: 300, down: false, legsBroken: false, armsBroken: false, ...extra });
+const rules = (extra: Partial<HealRules> = {}): HealRules => ({ when: 'both', atPercent: 40, broken: true, ...extra });
 
 test('the area defibrillator heals; the medic pistol only when pellets are allowed; grenade launchers in slot 6 never', () => {
   const area = gun(6, 7);
   const pellet = gun(6, 0);
-  const launcher = gun(6, 4);
   assert.equal(healGunOf([gun(2, 0), area], false), area);
   assert.equal(healGunOf([gun(2, 0), pellet], false), null);
   assert.equal(healGunOf([gun(2, 0), pellet], true), pellet);
-  assert.equal(healGunOf([launcher], true), null);
+  assert.equal(healGunOf([gun(6, 4)], true), null);
   assert.equal(healGunOf([pellet, area], true), area, 'the area one first');
 });
 
-test('low is under the threshold share of the maximum, while alive', () => {
-  assert.equal(isLow(30, 100, 40), true);
-  assert.equal(isLow(40, 100, 40), false);
-  assert.equal(isLow(60, 200, 40), true);
-  assert.equal(isLow(0, 100, 40), false, 'dead');
-  assert.equal(isLow(30, 0, 40), false, 'no maximum');
+test('critical: knocked down with health left heals, until half the maximum, where the defibrillator stops adding', () => {
+  assert.equal(wantsHeal(body({ hp: 20, down: true }), rules({ when: 'critical' }), true), true);
+  assert.equal(wantsHeal(body({ hp: 150, down: true }), rules({ when: 'critical' }), true), false, 'at half: one more shot adds nothing');
+  assert.equal(wantsHeal(body({ hp: 20 }), rules({ when: 'critical' }), true), false, 'standing');
+  assert.equal(wantsHeal(body({ hp: 0, down: true }), rules(), true), false, 'no health: the game blocks switching');
+});
+
+test('crawling with broken legs counts only with autodefib_broken; broken arms never, they cannot fire', () => {
+  assert.equal(wantsHeal(body({ hp: 20, down: true, legsBroken: true }), rules(), true), true);
+  assert.equal(wantsHeal(body({ hp: 20, down: true, legsBroken: true }), rules({ broken: false }), true), false);
+  assert.equal(wantsHeal(body({ hp: 20, down: true, armsBroken: true }), rules(), true), false);
+});
+
+test('low: below the share, but standing only a heal that works standing (the pellet) counts', () => {
+  assert.equal(wantsHeal(body({ hp: 100 }), rules({ when: 'low' }), false), true, '33% with the pellet');
+  assert.equal(wantsHeal(body({ hp: 100 }), rules({ when: 'low' }), true), false, 'the area defibrillator does nothing standing');
+  assert.equal(wantsHeal(body({ hp: 200 }), rules({ when: 'low' }), false), false, '67%');
+  assert.equal(wantsHeal(body({ hp: 20, down: true }), rules({ when: 'low' }), true), true, 'down and low');
+  assert.equal(wantsHeal(body({ hp: 100 }), rules({ when: 'critical' }), false), false);
+  assert.equal(wantsHeal(body({ hp: 100 }), rules({ when: 'both' }), false), true);
+  assert.equal(wantsHeal(body({ hp: 20, down: true }), rules({ when: 'both', atPercent: 1 }), true), true, 'both: critical alone is enough');
+  assert.equal(wantsHeal(body({ hp: 160, down: true }), rules({ when: 'low', atPercent: 60 }), true), false, 'down above half: the area heal adds nothing');
 });

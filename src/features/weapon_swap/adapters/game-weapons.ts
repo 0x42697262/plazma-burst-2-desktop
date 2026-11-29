@@ -4,6 +4,7 @@ import { PICKED_BY } from '#console/kernel/game/keys.ts';
 import { DIGIT_KEY_CODE_ZERO, FIRST_RELOAD_FRAME, NO_GUN } from '../constants.ts';
 import { ALIVE_FIELD, CURRENT_GUN_FIELD, DIGIT_CODE_PREFIX, MODEL_FIELD, POWER_FIELD, READY_FIELD, TOTAL_FRAMES_FIELD } from '../keys.ts';
 import type { ArmedGun } from '../domain/plan.ts';
+import type { Body } from '../domain/defib.ts';
 
 type Bag = Record<string, unknown>;
 type WeaponBindings = Readonly<{
@@ -42,7 +43,13 @@ export function carriedGuns(): ArmedGun[] {
 }
 
 export const currentGun = (): number => numberOf(me()?.[CURRENT_GUN_FIELD], NO_GUN);
-export const hpOf = (): { hp: number; maxHp: number } => ({ hp: numberOf(me()?.[GAME_FIELDS.HP]), maxHp: numberOf(me()?.[GAME_FIELDS.MAX_HP]) });
+export function bodyOf(): Body {
+  const mine = me();
+  return {
+    hp: numberOf(mine?.[GAME_FIELDS.HP]), maxHp: numberOf(mine?.[GAME_FIELDS.MAX_HP]), down: mine?.[GAME_FIELDS.DYING] === true,
+    legsBroken: mine?.[GAME_FIELDS.LEGS_BROKEN] === true, armsBroken: mine?.[GAME_FIELDS.ARMS_BROKEN] === true,
+  };
+}
 export const gunName = (model: string): string => {
   try {
     return bind.gunName(model) || model;

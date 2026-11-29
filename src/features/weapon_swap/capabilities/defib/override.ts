@@ -1,14 +1,27 @@
 import type { FrameOverride, OverrideContext } from '#console/feature-types.ts';
 import { CAPABILITY } from '#shared/features/keys.ts';
 import { settings } from '#console/kernel/state/store.ts';
-import { GAME_FIELDS } from '#console/kernel/game/fields.ts';
-import { HEAL_GIVE_UP_TICKS, NO_GUN, HOLSTER_SLOT } from '../../constants.ts';
-import { OVERRIDE_NAME, OWNER } from '../../keys.ts';
-import { carriedGuns, hpOf } from '../../adapters/game-weapons.ts';
-import { healGunOf, isLow } from '../../domain/defib.ts';
-import { claim, currentSlot, holdFireFor, release, switchTo } from '../../services/control.ts';
+import { AREA_HEAL_KIND, HEAL_GIVE_UP_TICKS, HEAL_SLOT, HOLSTER_SLOT, NO_GUN } from '../../constants.ts';
+import { HEAL_WHEN, OVERRIDE_NAME, OWNER, type HealWhen } from '../../keys.ts';
+import { bodyOf, carriedGuns } from '../../adapters/game-weapons.ts';
+import { healGunOf, wantsHeal, type HealRules } from '../../domain/defib.ts';
+import type { ArmedGun } from '../../domain/plan.ts';
+import { claim, currentSlot, holdFireFor, letFireGo, release, switchTo } from '../../services/control.ts';
 import { PHASE, SETTING } from './keys.ts';
 import { defib } from './state.ts';
+
+const WHENS: readonly string[] = Object.values(HEAL_WHEN);
+
+export const healRules = (): HealRules => {
+  const when = String(settings.effective(SETTING.when));
+  return {
+    when: WHENS.includes(when) ? when as HealWhen : HEAL_WHEN.both,
+    atPercent: settings.effective(SETTING.at) as number,
+    broken: settings.effective(SETTING.broken) !== false,
+  };
+};
+
+export const allowsPellet = (): boolean => settings.effective(SETTING.pellet) === true;
 
 function finish(switchBack: boolean): void {
   if (defib.phase === PHASE.heal) {
@@ -18,6 +31,7 @@ function finish(switchBack: boolean): void {
   defib.phase = PHASE.watch;
   defib.gunIndex = NO_GUN;
   defib.ticks = 0;
+  defib.fired = false;
 }
 
 export function stopDefib(): void {
@@ -25,13 +39,18 @@ export function stopDefib(): void {
   defib.active = false;
 }
 
+const needsHeal = (gun: ArmedGun): boolean => wantsHeal(bodyOf(), healRules(), gun.kind === AREA_HEAL_KIND);
+
+function rememberSlot(): void {
+  const slot = currentSlot();
+  if (slot !== NO_GUN && slot !== HEAL_SLOT) defib.lastSlot = slot;
+}
+
 function startHeal(): void {
-  const { hp, maxHp } = hpOf();
-  if (!isLow(hp, maxHp, settings.effective(SETTING.at) as number)) return;
-  const gun = healGunOf(carriedGuns(), settings.effective(SETTING.pellet) === true);
-  if (!gun?.ready || !claim(OWNER.defib)) return;
+  const gun = healGunOf(carriedGuns(), allowsPellet());
+  if (!gun?.ready || !needsHeal(gun) || !claim(OWNER.defib)) return;
   const back = currentSlot();
-  defib.backSlot = back === gun.slot ? NO_GUN : back;
+  defib.backSlot = back === NO_GUN || back === gun.slot ? defib.lastSlot : back;
   defib.gunIndex = gun.index;
   defib.phase = PHASE.heal;
   defib.ticks = 0;
@@ -42,12 +61,20 @@ function startHeal(): void {
 function keepHealing(tick: number): void {
   defib.ticks += tick;
   const gun = carriedGuns().find((entry) => entry.index === defib.gunIndex);
-  if (!gun || defib.ticks > HEAL_GIVE_UP_TICKS) {
+  if (!gun) {
     finish(true);
     return;
   }
   if (!gun.ready) {
-    defib.heals++;
+    if (!defib.fired) defib.heals++;
+    defib.fired = true;
+    defib.ticks = 0;
+    letFireGo(OWNER.defib);
+    if (gun.kind !== AREA_HEAL_KIND || !needsHeal(gun)) finish(true);
+    return;
+  }
+  defib.fired = false;
+  if (!needsHeal(gun) || defib.ticks > HEAL_GIVE_UP_TICKS) {
     finish(true);
     return;
   }
@@ -55,14 +82,17 @@ function keepHealing(tick: number): void {
   holdFireFor(OWNER.defib);
 }
 
-function apply({ character, running, tick }: OverrideContext): void {
-  const isAlive = character[GAME_FIELDS.HP] > 0;
-  if (!defib.active || !running || !isAlive) {
+function apply({ running, tick }: OverrideContext): void {
+  if (!defib.active || !running || bodyOf().hp <= 0) {
     finish(false);
     return;
   }
-  if (defib.phase === PHASE.heal) keepHealing(tick);
-  else startHeal();
+  if (defib.phase === PHASE.heal) {
+    keepHealing(tick);
+    return;
+  }
+  rememberSlot();
+  startHeal();
 }
 
 export const defibOverride: FrameOverride = Object.freeze({ name: OVERRIDE_NAME.defib, capability: CAPABILITY.weaponSwap.defib, apply, cleanup: stopDefib });

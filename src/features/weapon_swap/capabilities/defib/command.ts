@@ -3,25 +3,29 @@ import { print } from '#console/kernel/ui/log.ts';
 import { COLOR } from '#console/kernel/core/keys.ts';
 import { takeValueOptions } from '#console/kernel/core/args.ts';
 import { setKey } from '#console/kernel/commands/settings.ts';
-import { settings } from '#console/kernel/state/store.ts';
 import { carriedGuns, gunName } from '../../adapters/game-weapons.ts';
 import { healGunOf } from '../../domain/defib.ts';
 import { AREA_HEAL_KIND } from '../../constants.ts';
 import { COMMAND, RUN_OPTION, SETTING } from './keys.ts';
 import { defib } from './state.ts';
-import { stopDefib } from './override.ts';
+import { allowsPellet, healRules, stopDefib } from './override.ts';
+import { HEAL_WHEN } from '../../keys.ts';
 import { TEXT } from './text.ts';
 
-const percent = (): number => settings.effective(SETTING.at) as number;
-const allowsPellet = (): boolean => settings.effective(SETTING.pellet) === true;
+function whenText(): string {
+  const { when, atPercent } = healRules();
+  if (when === HEAL_WHEN.critical) return TEXT.whenCritical;
+  return when === HEAL_WHEN.low ? TEXT.whenLow(atPercent) : TEXT.whenBoth(atPercent);
+}
 
 function start(): void {
   defib.active = true;
   defib.heals = 0;
-  print(TEXT.started(percent()), COLOR.ok);
+  print(TEXT.started(whenText()), COLOR.ok);
   const gun = healGunOf(carriedGuns(), true);
   if (!gun) print(TEXT.noDefib, COLOR.hint);
   else if (gun.kind !== AREA_HEAL_KIND && !allowsPellet()) print(TEXT.pelletOnly, COLOR.warn);
+  else if (gun.kind === AREA_HEAL_KIND && healRules().when === HEAL_WHEN.low) print(TEXT.lowStanding, COLOR.hint);
 }
 
 function stop(): void {
@@ -32,15 +36,18 @@ function stop(): void {
 
 function status(): void {
   const gun = healGunOf(carriedGuns(), allowsPellet());
-  print(TEXT.status(defib.active ? TEXT.on : TEXT.off, percent(), allowsPellet() ? TEXT.allowed : TEXT.notAllowed, gun ? gunName(gun.model) : TEXT.noGun), COLOR.title);
+  const broken = healRules().broken ? TEXT.included : TEXT.leftOut;
+  print(TEXT.status(defib.active ? TEXT.on : TEXT.off, whenText(), broken, allowsPellet() ? TEXT.allowed : TEXT.notAllowed, gun ? gunName(gun.model) : TEXT.noGun), COLOR.title);
 }
 
 function run(args: readonly string[]): void {
-  const { options, values, rest } = takeValueOptions(args, [RUN_OPTION.on, RUN_OPTION.off, RUN_OPTION.toggle], { [RUN_OPTION.at]: 1 });
+  const { options, values, rest } = takeValueOptions(args, [RUN_OPTION.on, RUN_OPTION.off, RUN_OPTION.toggle], { [RUN_OPTION.at]: 1, [RUN_OPTION.when]: 1 });
   const runs = [RUN_OPTION.on, RUN_OPTION.off, RUN_OPTION.toggle].filter((option) => options.has(option));
   if (rest.length || runs.length > 1) throw new Error(TEXT.usageError);
   const at = values.get(RUN_OPTION.at)?.[0];
   if (at !== undefined) setKey(SETTING.at, at);
+  const when = values.get(RUN_OPTION.when)?.[0];
+  if (when !== undefined) setKey(SETTING.when, when);
   const [runOption] = runs;
   if (!runOption) {
     status();

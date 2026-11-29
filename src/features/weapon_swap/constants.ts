@@ -13,3 +13,4 @@ export const DIGIT_KEY_CODE_ZERO = 48;
 export const MIN_SWAP_GUNS = 2;
 export const POWER_DECIMALS = 1;
 export const HOLSTER_SLOT = 0;
+export const AREA_HEAL_CAP = 0.5;
