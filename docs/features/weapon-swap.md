@@ -89,7 +89,7 @@ rifle fires until the slow gun is ready, the slow gun fires once, and it is back
 |---|---|
 | `autodefib` | whether it is on, when it heals, whether crawling counts, whether pellets are allowed, and the heal gun carried |
 | `autodefib --on [--when critical\|low\|both] [--at <percent>]` | start; `--when` sets `autodefib_when`, `--at` sets `autodefib_at` |
-| `autodefib --off`, `--toggle` | stop (it prints how many heals it made), or switch it |
+| `autodefib --off`, `--toggle` | stop (it prints how many shots it fired, and how many for teammates), or switch it |
 
 ### When the defibrillator heals you
 
@@ -121,6 +121,14 @@ Verified in the game by calling its heal (`frame2.js:5222`) on your character, 3
   you are down; `both`, the default, is either.
 - `autodefib_broken`: on by default. Crawling with broken legs heals too; a heal does not mend
   them, so it fires every reload up to half your health. Off leaves crawling alone.
+- `autodefib_once`: on by default. One shot each time you cross into `autodefib_when`
+  (knocked down, or below `autodefib_at`), even where it cannot heal you (standing). It fires
+  again only after you are back above the threshold. Crawling with `autodefib_broken` off and
+  broken arms are left out here too.
+- `autodefib_team`: on by default. One shot when a teammate in the defibrillator's reach is
+  knocked down or dead (it revives them; not one without a head), once each time they go down.
+  The reach is the game's own box around the gun (`frame2.js:35682-35687`: 60 to each side, 40
+  above and 80 below its point), checked from the characters' positions a little inside it.
 - `autodefib_pellet`: off by default. Lets it use the Medic Pistol (`lazyrain_heal_pistol`, or
   any gun that fires the healing pellet, in any slot) when you carry no area defibrillator, one
   shot each time. Grenade launchers and other guns in slot 6 are never used.
