@@ -45,6 +45,18 @@ rifle fires until the slow gun is ready, the slow gun fires once, and it is back
   `gunswap` reads the check from the gun's own frames, switches to such a gun once its
   holstered part is done (in its order, like any other), and keeps it until it fires, since
   switching away sends the reload back. `gunswap plan` shows how long it needs in hand.
+- **Is it worth the time in hand?** While such a gun charges in hand nothing fires, so
+  `gunswap` switches to it only when it passes every limit below; `gunswap plan` marks the
+  ones it skips and why. A ready gun needs no time in hand and is never skipped.
+
+  | Setting | Skips the gun when | Default |
+  |---|---|---|
+  | `gunswap_hand_worth` | its shot is worth less than this many times what your best other gun (power per reload) fires during its time in hand | 1, break-even; 0 never skips |
+  | `gunswap_hand_max` | it needs longer in hand than this, in milliseconds | 0, no limit |
+  | `gunswap_hand_share` | its part in hand is more than this share of its whole reload | 1, no limit |
+
+  With the Alien Rifle (1.6 every 333 ms), the sniper rifle (5.0, about 1.3-1.5 s in hand)
+  loses about 1-2 a shot and is skipped; the rocket launcher (2.5, 233 ms in hand) is used.
 - **One gun per slot.** Picking up a gun in a slot you already fill replaces it (the sniper
   rifle and both railguns share slot 4), so `gunswap` only ever sees one gun per slot.
 - **Order** (`gunswap_order`): `reload`, the default, puts the longest reload first; `damage`
