@@ -12,7 +12,7 @@ export const RUN_OPTION = Object.freeze({ on: 'on', off: 'off', toggle: 'toggle'
 export const SETTINGS: Readonly<Record<string, KeySpec>> = Object.freeze({
   [SETTING.slots]: {
     capability: CYCLE, type: SETTING_TYPE.text, group: GROUP.gun, default: '', example: '2,9,3',
-    desc: 'The slots gunswap switches between, as digits: empty (the default) is every gun you carry except slot 6, the defibrillator slot',
+    desc: 'The slots gunswap switches between, as digits: empty (the default) is every gun you carry except the heal guns (the defibrillator and the Medic Pistol), in whichever slot they are',
   },
   [SETTING.order]: {
     capability: CYCLE, type: SETTING_TYPE.bool, group: GROUP.gun, extraValues: [ORDER.reload, ORDER.damage], default: ORDER.reload, example: ORDER.damage,

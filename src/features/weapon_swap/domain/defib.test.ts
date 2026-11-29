@@ -1,22 +1,26 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { healGunOf, wantsHeal, type Body, type HealRules } from './defib.ts';
+import { healGunOf, isHealGun, wantsHeal, type Body, type HealRules } from './defib.ts';
 import type { ArmedGun } from './plan.ts';
 
 const gun = (slot: number, kind: number, extra: Partial<ArmedGun> = {}): ArmedGun => ({
-  index: slot, slot, model: `gun_${slot}_${kind}`, ready: true, remaining: 0, held: 0, handTicks: 0, reloadTicks: 10, power: 1, kind, ...extra,
+  index: slot, slot, model: `gun_${slot}_${kind}`, bullet: 1, ready: true, remaining: 0, held: 0, handTicks: 0, reloadTicks: 10, power: 1, kind, ...extra,
 });
 const body = (extra: Partial<Body> = {}): Body => ({ hp: 100, maxHp: 300, down: false, legsBroken: false, armsBroken: false, ...extra });
 const rules = (extra: Partial<HealRules> = {}): HealRules => ({ when: 'both', atPercent: 40, broken: true, ...extra });
 
-test('the area defibrillator heals; the medic pistol only when pellets are allowed; grenade launchers in slot 6 never', () => {
+test('the heal guns are told by what they fire, in any slot: the area defibrillator, and the medic pistol only when pellets are allowed', () => {
   const area = gun(6, 7);
-  const pellet = gun(6, 0);
+  const pellet = gun(6, 0, { bullet: 41 });
   assert.equal(healGunOf([gun(2, 0), area], false), area);
   assert.equal(healGunOf([gun(2, 0), pellet], false), null);
   assert.equal(healGunOf([gun(2, 0), pellet], true), pellet);
   assert.equal(healGunOf([gun(6, 4)], true), null);
   assert.equal(healGunOf([pellet, area], true), area, 'the area one first');
+  const moved = gun(2, 7);
+  assert.equal(healGunOf([gun(6, 0), moved], false), moved, 'a defibrillator in slot 2');
+  assert.equal(healGunOf([gun(3, 0, { bullet: 41 })], true)?.slot, 3, 'a medic pistol in slot 3');
+  assert.deepEqual([area, pellet, moved, gun(6, 0), gun(6, 4)].map(isHealGun), [true, true, true, false, false], 'a rifle or a grenade launcher in slot 6 is no heal gun');
 });
 
 test('critical: knocked down with health left heals, until half the maximum, where the defibrillator stops adding', () => {

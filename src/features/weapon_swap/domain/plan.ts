@@ -4,7 +4,7 @@ import { PLAN_TEXT } from '../text.ts';
 import { handSkip, NO_HAND_LIMITS, type HandRules } from './hand.ts';
 
 export type ArmedGun = Readonly<{
-  index: number; slot: number; model: string; ready: boolean; remaining: number; held: number; handTicks: number; reloadTicks: number; power: number; kind: number;
+  index: number; slot: number; model: string; bullet: number; ready: boolean; remaining: number; held: number; handTicks: number; reloadTicks: number; power: number; kind: number;
 }>;
 export type PlanInput = Readonly<{ guns: readonly ArmedGun[]; current: number; order: Order; drawTicks: number; hand?: HandRules }>;
 

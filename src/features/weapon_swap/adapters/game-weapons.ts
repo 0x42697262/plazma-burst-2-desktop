@@ -41,7 +41,7 @@ export function armedOf(gun: Bag, index: number): ArmedGun {
   const charge = chargeOfModel(model);
   const handStart = charge ? Math.min(charge.start, total) : total;
   return {
-    index, slot: numberOf(gun[GAME_FIELDS.G_SLOT], NO_GUN), model, ready,
+    index, slot: numberOf(gun[GAME_FIELDS.G_SLOT], NO_GUN), model, bullet: numberOf(gun[GAME_FIELDS.G_BULLET], NO_GUN), ready,
     remaining: ready ? 0 : Math.max(0, (handStart - progress) / rate),
     held: ready ? 0 : Math.max(0, (total - Math.max(progress, handStart)) / rate),
     handTicks: Math.max(0, (total - handStart) / rate),

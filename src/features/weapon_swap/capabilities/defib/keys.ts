@@ -26,6 +26,6 @@ export const SETTINGS: Readonly<Record<string, KeySpec>> = Object.freeze({
   },
   [SETTING.pellet]: {
     capability: DEFIB, type: SETTING_TYPE.bool, group: GROUP.gun, default: false,
-    desc: 'Let autodefib use a slot 6 heal gun that shoots pellets (the Medic Pistol) when you carry no area defibrillator. Off by default: a pellet heals whom it hits, not you',
+    desc: 'Let autodefib use a heal gun that shoots pellets (the Medic Pistol), in any slot, when you carry no area defibrillator. Off by default: a pellet heals whom it hits, not you',
   },
 });

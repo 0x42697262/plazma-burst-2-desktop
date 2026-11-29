@@ -20,6 +20,9 @@ function armed() {
   const rifle = gun(2, 5, 'gun_arifle');
   const heavy = gun(9, 32, 'gun_bfg', { stat_power: 5 });
   const defib = gun(6, 20, 'gun_defibrillator', { [names.gunKind]: 7 });
+  rifle[names.gunBullet] = 1;
+  heavy[names.gunBullet] = 1;
+  defib[names.gunBullet] = 1;
   const guns = [rifle, heavy, defib];
   globals[names.guns] = guns;
   globals[names.gunName] = (model: string) => `name of ${model}`;
@@ -90,7 +93,7 @@ test('gunswap plan lists the guns in swap order with their reload times; argumen
     '  2  name of gun_arifle  reload 100 ms  ready  power 1.0',
     'Left out: 6',
   ]);
-  assert.match(game.run('gunswap').join('\n'), /Gun swap is off\. Slots: every carried gun but slot 6\. Order: the longest reload first\./);
+  assert.match(game.run('gunswap').join('\n'), /Gun swap is off\. Slots: every carried gun but the heal guns\. Order: the longest reload first\./);
   assert.match(errorsOf(game.run('gunswap --on --off'))[0] ?? '', /usage: gunswap/);
   assert.match(errorsOf(game.run('gunswap --on --start 0'))[0] ?? '', /"0" is not a weapon slot/);
   game.run('set gunswap_order damage');
@@ -156,7 +159,7 @@ test('autodefib_broken off leaves crawling with broken legs alone; broken arms n
 test('autodefib leaves the Medic Pistol alone unless pellets are allowed, and gunswap waits while it heals', () => {
   const { game, globals, names, player, defib, pressed } = armed();
   game.run('autodefib --off');
-  Object.assign(defib, { model: 'lazyrain_heal_pistol', [names.gunKind]: 0 });
+  Object.assign(defib, { model: 'lazyrain_heal_pistol', [names.gunKind]: 0, [names.gunBullet]: 41 });
   player.hea = 10;
   player.hmax = 100;
   assert.ok(game.run('autodefib --on').some((line) => /only the Medic Pistol/.test(line)));
@@ -208,4 +211,22 @@ test('gunswap uses a gun that reloads only in hand: once its holstered part is d
   game.run('unset gunswap_slots');
   game.run('unset gunswap_hand_worth');
   guns.pop();
+});
+
+test('gunswap and autodefib go by what a gun is, not by its slot: a rifle in slot 6 swaps, a defibrillator in slot 2 heals', () => {
+  const { game, names, player, rifle, defib, pressed } = armed();
+  rifle[names.gunSlot] = 6;
+  defib[names.gunSlot] = 2;
+  const plan = game.run('gunswap plan').join('\n');
+  assert.match(plan, /\n {2}6 {2}name of gun_arifle/, 'the rifle, now in slot 6, is swapped');
+  assert.match(plan, /Left out: 2$/, 'the defibrillator, now in slot 2, is not');
+  player.hea = 20;
+  player.hmax = 100;
+  player[names.dying] = true;
+  game.run('autodefib --on');
+  game.frame();
+  assert.deepEqual(pressed, [2], 'autodefib presses the slot it is in now');
+  game.run('autodefib --off');
+  player[names.dying] = false;
+  player.hea = 130;
 });

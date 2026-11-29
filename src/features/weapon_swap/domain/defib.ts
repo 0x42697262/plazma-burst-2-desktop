@@ -1,4 +1,4 @@
-import { AREA_HEAL_KIND, AREA_HEAL_CAP, HEAL_SLOT, PELLET_KIND, PERCENT } from '../constants.ts';
+import { AREA_HEAL_KIND, AREA_HEAL_CAP, HEAL_BULLET, PERCENT } from '../constants.ts';
 import { HEAL_WHEN, type HealWhen } from '../keys.ts';
 import type { ArmedGun } from './plan.ts';
 
@@ -9,8 +9,10 @@ export function healGunOf(guns: readonly ArmedGun[], allowPellet: boolean): Arme
   const area = guns.find((gun) => gun.kind === AREA_HEAL_KIND);
   if (area) return area;
   if (!allowPellet) return null;
-  return guns.find((gun) => gun.slot === HEAL_SLOT && gun.kind === PELLET_KIND) ?? null;
+  return guns.find((gun) => gun.bullet === HEAL_BULLET) ?? null;
 }
+
+export const isHealGun = (gun: ArmedGun): boolean => gun.kind === AREA_HEAL_KIND || gun.bullet === HEAL_BULLET;
 
 export function wantsHeal(body: Body, rules: HealRules, isAreaHeal: boolean): boolean {
   if (body.hp <= 0 || body.maxHp <= 0 || body.armsBroken) return false;

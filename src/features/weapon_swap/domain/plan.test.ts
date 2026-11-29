@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { nextSlot, ordered, parseSlots, type ArmedGun } from './plan.ts';
 
 const gun = (slot: number, reloadTicks: number, extra: Partial<ArmedGun> = {}): ArmedGun => ({
-  index: slot * 10, slot, model: `gun_${slot}`, ready: true, remaining: 0, held: 0, handTicks: 0, reloadTicks, power: 1, kind: 0, ...extra,
+  index: slot * 10, slot, model: `gun_${slot}`, bullet: 1, ready: true, remaining: 0, held: 0, handTicks: 0, reloadTicks, power: 1, kind: 0, ...extra,
 });
 const rifle = gun(2, 3);
 const heavy = gun(9, 30, { power: 5 });

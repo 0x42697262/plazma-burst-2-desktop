@@ -1,10 +1,10 @@
 import type { FrameOverride, OverrideContext } from '#console/feature-types.ts';
 import { CAPABILITY } from '#shared/features/keys.ts';
 import { settings } from '#console/kernel/state/store.ts';
-import { AREA_HEAL_KIND, HEAL_GIVE_UP_TICKS, HEAL_SLOT, HOLSTER_SLOT, NO_GUN } from '../../constants.ts';
+import { AREA_HEAL_KIND, HEAL_GIVE_UP_TICKS, HOLSTER_SLOT, NO_GUN } from '../../constants.ts';
 import { HEAL_WHEN, OVERRIDE_NAME, OWNER, type HealWhen } from '../../keys.ts';
-import { bodyOf, carriedGuns } from '../../adapters/game-weapons.ts';
-import { healGunOf, wantsHeal, type HealRules } from '../../domain/defib.ts';
+import { bodyOf, carriedGuns, currentGun } from '../../adapters/game-weapons.ts';
+import { healGunOf, isHealGun, wantsHeal, type HealRules } from '../../domain/defib.ts';
 import type { ArmedGun } from '../../domain/plan.ts';
 import { claim, currentSlot, holdFireFor, letFireGo, release, switchTo } from '../../services/control.ts';
 import { PHASE, SETTING } from './keys.ts';
@@ -42,8 +42,8 @@ export function stopDefib(): void {
 const needsHeal = (gun: ArmedGun): boolean => wantsHeal(bodyOf(), healRules(), gun.kind === AREA_HEAL_KIND);
 
 function rememberSlot(): void {
-  const slot = currentSlot();
-  if (slot !== NO_GUN && slot !== HEAL_SLOT) defib.lastSlot = slot;
+  const held = carriedGuns().find((gun) => gun.index === currentGun());
+  if (held && !isHealGun(held)) defib.lastSlot = held.slot;
 }
 
 function startHeal(): void {

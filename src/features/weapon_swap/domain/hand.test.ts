@@ -4,7 +4,7 @@ import { handSkip, NO_HAND_LIMITS, type HandRules } from './hand.ts';
 import type { ArmedGun } from './plan.ts';
 
 const gun = (slot: number, extra: Partial<ArmedGun> = {}): ArmedGun => ({
-  index: slot, slot, model: `gun_${slot}`, ready: true, remaining: 0, held: 0, handTicks: 0, reloadTicks: 10, power: 1, kind: 0, ...extra,
+  index: slot, slot, model: `gun_${slot}`, bullet: 1, ready: true, remaining: 0, held: 0, handTicks: 0, reloadTicks: 10, power: 1, kind: 0, ...extra,
 });
 const rifle = gun(2, { reloadTicks: 10, power: 1.6 });
 const sniper = gun(4, { reloadTicks: 58, handTicks: 38, held: 38, ready: false, power: 5 });

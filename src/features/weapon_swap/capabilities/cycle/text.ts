@@ -13,7 +13,8 @@ export const TEXT = Object.freeze({
     'gunswap switches to one once its holstered part is done, and keeps it until it fires,',
     'but only when its shot is worth the time in hand: gunswap_hand_worth, gunswap_hand_max',
     'and gunswap_hand_share set how strict.',
-    'guns; by default every carried gun except slot 6. A switch is a press of the slot key,',
+    'guns; by default every carried gun except the heal guns, in whichever slot they are. A',
+    'switch is a press of the slot key the gun is in now,',
     'through the game, the same as pressing it yourself.',
   ],
   args: [
@@ -39,7 +40,7 @@ export const TEXT = Object.freeze({
   status: (state: string, slots: string, order: string) => `Gun swap is ${state}. Slots: ${slots}. Order: ${order} first.`,
   on: 'on',
   off: 'off',
-  allSlots: 'every carried gun but slot 6',
+  allSlots: 'every carried gun but the heal guns',
   orderReload: 'the longest reload',
   orderDamage: 'the most power',
   planTitle: (count: number) => `Your guns in swap order (${count}):`,
