@@ -103,6 +103,9 @@ Verified in the game by calling its heal (`frame2.js:5222`) on your character, 3
 
 - The area heal runs only on someone with no health left or knocked down (`frame2.js:5245`),
   adds 15 times the gun's power, and stops at half the maximum.
+- In a multiplayer match, a hit that leaves you under 30 health knocks you down with your
+  health still above 0 (`frame2.js:16943`; in a level played alone this happens only to
+  others). That is the state it heals: down, health left, draining.
 - You cannot switch weapons with no health left (`frame2.js:27552`), so for yourself it works
   only while you are knocked down with health left. Knocked down, your health drains 0.1 a
   tick (`frame2.js:36933-36944`).
@@ -121,6 +124,14 @@ Verified in the game by calling its heal (`frame2.js:5222`) on your character, 3
 - `autodefib_pellet`: off by default. Lets it use the Medic Pistol (`lazyrain_heal_pistol`, or
   any gun that fires the healing pellet, in any slot) when you carry no area defibrillator, one
   shot each time. Grenade launchers and other guns in slot 6 are never used.
+
+### Why it is not healing
+
+`autodefib` (the status) ends with a `Now:` line: "it would heal", or what stops it, in the
+order it is checked: no health left, arms broken, crawling with `autodefib_broken` off, no heal
+gun, standing (area defibrillator), at half your maximum or more, not down or not low (by
+`autodefib_when`), the defibrillator reloading. When you are knocked down and it does not heal
+for any reason but the reload, it prints that reason once.
 
 ### Each tick
 
