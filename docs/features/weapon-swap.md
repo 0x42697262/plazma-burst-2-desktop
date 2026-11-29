@@ -36,6 +36,17 @@ that will be ready by the time a switch ends (the held gun only if it is ready n
 is, it takes the one that fires soonest, counting the switch. With a rifle and a slow gun, the
 rifle fires until the slow gun is ready, the slow gun fires once, and it is back to the rifle.
 
+- **Guns that reload only in hand.** Some guns send their reload back when they are not held:
+  a frame of their animation checks `curwea` and rewinds (`scripts/guns.js`, for example the
+  light railgun's frame 15 back to 10). Holstered, their reload stops at that frame. Found
+  with that check: `gun_sniper`, `gun_railgun` (light), `gun_rl`, `gun_rl0`, `gun_pixel_rl`,
+  `lostmydollar_rpg`, `gun_real_shotgun`, `gun_glock`, `gun_m4a1`,
+  `thetoppestkek_shotgun_nxs25` and `darkstar_1_cs_ragequit`; the heavy railgun has none.
+  `gunswap` reads the check from the gun's own frames, switches to such a gun once its
+  holstered part is done (in its order, like any other), and keeps it until it fires, since
+  switching away sends the reload back. `gunswap plan` shows how long it needs in hand.
+- **One gun per slot.** Picking up a gun in a slot you already fill replaces it (the sniper
+  rifle and both railguns share slot 4), so `gunswap` only ever sees one gun per slot.
 - **Order** (`gunswap_order`): `reload`, the default, puts the longest reload first; `damage`
   puts the most power per shot first (power times pellets).
 - **Slots** (`gunswap_slots`): digits such as `2,9,3`. Empty, the default, is every gun you
