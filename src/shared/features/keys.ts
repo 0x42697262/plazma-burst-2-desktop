@@ -40,6 +40,7 @@ export const FEATURE = Object.freeze({
   networkSave: 'network_save',
   wire: 'wire',
   movelog: 'movelog',
+  weaponSwap: 'weapon_swap',
 });
 export type FeatureId = typeof FEATURE[keyof typeof FEATURE];
 
@@ -71,6 +72,7 @@ export const CAPABILITY = Object.freeze({
   screenshot: Object.freeze({ screenshot: 'screenshot.screenshot', key: 'screenshot.key' }),
   gameChat: Object.freeze({ game: 'game_chat.game', builtin: 'game_chat.builtin' }),
   binds: Object.freeze({ bind: 'binds.bind', keyname: 'binds.keyname' }),
+  weaponSwap: Object.freeze({ cycle: 'weapon_swap.cycle', defib: 'weapon_swap.defib' }),
   guns: Object.freeze({ list: 'guns.list', give: 'guns.give', drop: 'guns.drop', gun: 'guns.gun', bullets: 'guns.bullets' }),
   playerInfo: Object.freeze({ pos: 'player_info.pos', chars: 'player_info.chars', uid: 'player_info.uid', accounts: 'player_info.accounts' }),
   reputation: Object.freeze({ mine: 'reputation.mine', relations: 'reputation.relations', players: 'reputation.players', device: 'reputation.device', entry: 'reputation.entry' }),

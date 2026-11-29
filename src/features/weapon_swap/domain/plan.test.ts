@@ -1,0 +1,34 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { nextSlot, ordered, parseSlots, type ArmedGun } from './plan.ts';
+
+const gun = (slot: number, reloadTicks: number, extra: Partial<ArmedGun> = {}): ArmedGun => ({
+  index: slot * 10, slot, model: `gun_${slot}`, ready: true, remaining: 0, reloadTicks, power: 1, kind: 0, ...extra,
+});
+const rifle = gun(2, 3);
+const heavy = gun(9, 30, { power: 5 });
+
+test('the order is the longest reload first, or the most power per shot', () => {
+  assert.deepEqual(ordered([rifle, heavy, gun(3, 10)], 'reload').map((entry) => entry.slot), [9, 3, 2]);
+  assert.deepEqual(ordered([gun(3, 10, { power: 9 }), heavy, rifle], 'damage').map((entry) => entry.slot), [3, 9, 2]);
+});
+
+test('the slow gun fires whenever it is ready; the fast one fills the gaps', () => {
+  const plan = (guns: ArmedGun[], current: number) => nextSlot({ guns, current, order: 'reload', drawTicks: 2.5 });
+  assert.equal(plan([rifle, heavy], rifle.index), 9, 'both ready: the slow one first');
+  const heavyReloading = { ...heavy, ready: false, remaining: 20 };
+  assert.equal(plan([rifle, heavyReloading], heavy.index), 2, 'it fired: back to the rifle');
+  assert.equal(plan([{ ...rifle, ready: false, remaining: 2 }, heavyReloading], rifle.index), 2, 'the rifle reloads sooner: stay');
+  assert.equal(plan([{ ...rifle, ready: false, remaining: 2 }, { ...heavy, ready: false, remaining: 2 }], rifle.index), 9, 'the slow one is ready by the time the switch ends');
+  assert.equal(plan([{ ...rifle, ready: false, remaining: 1 }, { ...heavy, ready: false, remaining: 9 }], rifle.index), 2);
+  assert.equal(plan([{ ...rifle, ready: false, remaining: 9 }, { ...heavy, ready: false, remaining: 4 }], rifle.index), 9, 'none soon: the one that fires first counting the switch');
+  assert.equal(plan([], -1), null);
+});
+
+test('a slot list is digits from 1 to 9, without repeats', () => {
+  assert.deepEqual(parseSlots('2,9 3'), [2, 9, 3]);
+  assert.deepEqual(parseSlots(''), []);
+  assert.throws(() => parseSlots('2,0'), /0/);
+  assert.throws(() => parseSlots('2,2'), /2/);
+  assert.throws(() => parseSlots('x'), /x/);
+});

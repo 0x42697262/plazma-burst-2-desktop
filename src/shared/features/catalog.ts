@@ -53,6 +53,7 @@ export const CATALOG: readonly FeatureDefinition[] = Object.freeze([
   }),
   consoleFeature(FEATURE.movement, { capabilities: noNeeds(CAPABILITY.movement) }),
   consoleFeature(FEATURE.guns, { capabilities: noNeeds(CAPABILITY.guns) }),
+  consoleFeature(FEATURE.weaponSwap, { capabilities: noNeeds(CAPABILITY.weaponSwap) }),
   consoleFeature(FEATURE.binds, { capabilities: noNeeds(CAPABILITY.binds) }),
   consoleFeature(FEATURE.triggers, { capabilities: noNeeds(CAPABILITY.triggers) }),
   consoleFeature(FEATURE.trace),

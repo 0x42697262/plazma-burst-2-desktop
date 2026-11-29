@@ -1,0 +1,98 @@
+import { test, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { bootConsole, type FakeGame } from '#console/testing/fake-game.fixture.ts';
+import { errorsOf } from '#console/testing/console-output.fixture.ts';
+
+type Gun = Record<string, unknown>;
+
+let booted: FakeGame;
+before(async () => { booted = await bootConsole(); });
+
+function armed() {
+  const game = booted;
+  game.run('gunswap --off');
+  const { globals, names, player } = game;
+  const mine = globals[names.me];
+  const gun = (slot: number, totalFrames: number, model: string, extra: Gun = {}): Gun => ({
+    io: true, picken_by: mine, model, ready: true, totalFrames, stat_power: 1,
+    [names.gunSlot]: slot, [names.gunReload]: 2, [names.gunRate]: 1, [names.gunPellets]: 1, [names.gunKind]: 0, [names.gunFixed]: false, ...extra,
+  });
+  const rifle = gun(2, 5, 'gun_arifle');
+  const heavy = gun(9, 32, 'gun_bfg', { stat_power: 5 });
+  const defib = gun(6, 20, 'gun_defibrillator', { [names.gunKind]: 7 });
+  const guns = [rifle, heavy, defib];
+  globals[names.guns] = guns;
+  globals[names.gunName] = (model: string) => `name of ${model}`;
+  globals[names.mouseHeld] = false;
+  player.curwea = 0;
+  const pressed: number[] = [];
+  globals.stage.runEvents = (type: string, event: { keyCode: number }) => {
+    if (type !== globals.KeyboardEvent.KEY_DOWN) return;
+    const slot = event.keyCode - 48;
+    pressed.push(slot);
+    const index = guns.findIndex((entry) => entry[names.gunSlot] === slot);
+    if (index >= 0) player.curwea = index;
+  };
+  return { game, globals, names, player, rifle, heavy, defib, pressed };
+}
+
+test('gunswap fires the slow gun whenever it is ready and fills the gaps with the fast one', () => {
+  const { game, globals, names, player, rifle, heavy, pressed } = armed();
+  assert.ok(game.run('gunswap --on --fire').some((line) => line.startsWith('Gun swap on: 2 guns, the longest reload first.')));
+  game.frame();
+  assert.equal(globals[names.mouseHeld], true, 'it holds fire');
+  assert.equal(player.curwea, 1, 'both ready: the slow gun');
+  Object.assign(heavy, { ready: false, [names.gunReload]: 2 });
+  game.frame();
+  assert.equal(player.curwea, 0, 'it fired: back to the rifle');
+  Object.assign(rifle, { ready: false, [names.gunReload]: 3 });
+  Object.assign(heavy, { [names.gunReload]: 31 });
+  game.frame();
+  assert.equal(player.curwea, 1, 'the slow gun is ready by the time the switch ends');
+  assert.deepEqual(pressed, [9, 2, 9], 'switches are slot key presses through the game');
+  assert.ok(game.run('gunswap --off').includes('Gun swap off.'));
+  assert.equal(globals[names.mouseHeld], false, 'fire let go');
+});
+
+test('without --fire it switches only while you fire; slot 6 is left out; gunswap_slots and --start choose', () => {
+  const { game, globals, names, player, pressed } = armed();
+  game.run('gunswap --on');
+  game.frame();
+  assert.deepEqual(pressed, [], 'not firing: nothing');
+  globals[names.mouseHeld] = true;
+  game.frame();
+  assert.deepEqual(pressed, [9]);
+  game.run('gunswap --off');
+  assert.equal(globals[names.mouseHeld], true, 'your own fire is not touched');
+  pressed.length = 0;
+  player.curwea = 1;
+  game.run('set gunswap_slots 2');
+  assert.ok(game.run('gunswap --on').some((line) => /Only 1 gun to swap between/.test(line)));
+  game.frame();
+  assert.deepEqual(pressed, [2]);
+  game.run('gunswap --off');
+  game.run('unset gunswap_slots');
+  pressed.length = 0;
+  player.curwea = 1;
+  assert.ok(game.run('gunswap --on --start 2').includes('Slot 2 fires first.'));
+  game.frame();
+  assert.deepEqual(pressed, [2], 'the start slot first, though the slow gun is ready');
+  game.run('gunswap --off');
+});
+
+test('gunswap plan lists the guns in swap order with their reload times; arguments are checked', () => {
+  const { game, heavy, names } = armed();
+  Object.assign(heavy, { ready: false, [names.gunReload]: 17 });
+  const lines = game.run('gunswap plan');
+  assert.deepEqual(lines.slice(1), [
+    'Your guns in swap order (2):',
+    '  9  name of gun_bfg  reload 1000 ms  ready in 500 ms  power 5.0',
+    '  2  name of gun_arifle  reload 100 ms  ready  power 1.0',
+    'Left out: 6',
+  ]);
+  assert.match(game.run('gunswap').join('\n'), /Gun swap is off\. Slots: every carried gun but slot 6\. Order: the longest reload first\./);
+  assert.match(errorsOf(game.run('gunswap --on --off'))[0] ?? '', /usage: gunswap/);
+  assert.match(errorsOf(game.run('gunswap --on --start 0'))[0] ?? '', /"0" is not a weapon slot/);
+  game.run('set gunswap_order damage');
+  assert.match(game.run('gunswap').join('\n'), /the most power first/);
+});

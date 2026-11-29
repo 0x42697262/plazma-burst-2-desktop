@@ -30,11 +30,12 @@ export type SlotInfo = {
 };
 type TextureClass = new () => DisplayObject;
 
-const ENTER_KEY = Object.freeze({
-  keyCode: ENTER_KEY_CODE, which: ENTER_KEY_CODE, key: ENTER.key, code: ENTER.code,
+const keyEventOf = (keyCode: number, key: string, code: string) => Object.freeze({
+  keyCode, which: keyCode, key, code,
   ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, repeat: false,
   preventDefault: () => undefined, stopPropagation: () => undefined, stopImmediatePropagation: () => undefined,
 });
+const ENTER_KEY = keyEventOf(ENTER_KEY_CODE, ENTER.key, ENTER.code);
 
 const lockedNameKeys: readonly NameKey[] = LOCKED_NAMED;
 
@@ -424,4 +425,10 @@ export const game = {
   chatPanel: (): unknown => read('chatPanel'),
   pressEnter: (): void => { stageOrNull()?.runEvents(bagOf(readGlobal(GAME_GLOBAL.keyboardEvent)).KEY_DOWN, ENTER_KEY); },
   releaseEnter: (): void => { stageOrNull()?.runEvents(bagOf(readGlobal(GAME_GLOBAL.keyboardEvent)).KEY_UP, ENTER_KEY); },
+  tapKey: (keyCode: number, key: string, code: string): void => {
+    const event = keyEventOf(keyCode, key, code);
+    const types = bagOf(readGlobal(GAME_GLOBAL.keyboardEvent));
+    stageOrNull()?.runEvents(types.KEY_DOWN, event);
+    stageOrNull()?.runEvents(types.KEY_UP, event);
+  },
 };

@@ -1,0 +1,14 @@
+export const ORDER = Object.freeze({ reload: 'reload', damage: 'damage' } as const);
+export type Order = (typeof ORDER)[keyof typeof ORDER];
+export const OWNER = Object.freeze({ cycle: 'cycle', defib: 'defib' } as const);
+export type Owner = (typeof OWNER)[keyof typeof OWNER];
+export const OVERRIDE_NAME = Object.freeze({ cycle: 'gun swap', defib: 'auto defib' });
+export const SLOT_LIST_SEPARATOR = /[\s,]+/;
+export const POWER_FIELD = 'stat_power';
+export const READY_FIELD = 'ready';
+export const TOTAL_FRAMES_FIELD = 'totalFrames';
+export const ALIVE_FIELD = 'io';
+export const MODEL_FIELD = 'model';
+export const CURRENT_GUN_FIELD = 'curwea';
+export const DIGIT_CODE_PREFIX = 'Digit';
+export const SLOT_JOIN = ',';

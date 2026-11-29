@@ -1,0 +1,14 @@
+export const FIRST_RELOAD_FRAME = 2;
+export const DRAW_DELAY_START = 1;
+export const DRAW_DELAY_STEP = 0.4;
+export const DRAW_TICKS = DRAW_DELAY_START / DRAW_DELAY_STEP;
+export const MS_PER_TICK = 1000 / 30;
+export const AREA_HEAL_KIND = 7;
+export const PELLET_KIND = 0;
+export const HEAL_SLOT = 6;
+export const NO_GUN = -1;
+export const PERCENT = 100;
+export const HEAL_GIVE_UP_TICKS = 30;
+export const DIGIT_KEY_CODE_ZERO = 48;
+export const MIN_SWAP_GUNS = 2;
+export const POWER_DECIMALS = 1;

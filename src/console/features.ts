@@ -16,6 +16,7 @@ import { traceConsole } from '#features/trace/console.ts';
 import { profilesConsole } from '#features/profiles/console.ts';
 import { bindsConsole } from '#features/binds/console.ts';
 import { gunsConsole } from '#features/guns/console.ts';
+import { weaponSwapConsole } from '#features/weapon_swap/console.ts';
 import { teleportConsole } from '#features/teleport/console.ts';
 import { playerInfoConsole } from '#features/player_info/console.ts';
 import { reputationConsole } from '#features/reputation/console.ts';
@@ -46,6 +47,7 @@ export const CONSOLE_FEATURES: readonly ConsoleFeature[] = Object.freeze([
   profilesConsole,
   bindsConsole,
   gunsConsole,
+  weaponSwapConsole,
   teleportConsole,
   playerInfoConsole,
   reputationConsole,
