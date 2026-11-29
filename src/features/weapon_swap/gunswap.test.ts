@@ -96,3 +96,50 @@ test('gunswap plan lists the guns in swap order with their reload times; argumen
   game.run('set gunswap_order damage');
   assert.match(game.run('gunswap').join('\n'), /the most power first/);
 });
+
+test('autodefib switches to the area defibrillator below the threshold, fires it once and switches back', () => {
+  const { game, globals, names, player, defib, pressed } = armed();
+  game.run('autodefib --off');
+  player.hea = 100;
+  player.hmax = 100;
+  assert.ok(game.run('autodefib --on --at 40').includes('Auto defib on: below 40% health.'));
+  game.frame();
+  assert.deepEqual(pressed, [], 'healthy: nothing');
+  player.hea = 30;
+  game.frame();
+  assert.equal(player.curwea, 2, 'low: the defibrillator');
+  assert.equal(globals[names.mouseHeld], true, 'and fire held');
+  Object.assign(defib, { ready: false, [names.gunReload]: 2 });
+  game.frame();
+  assert.equal(player.curwea, 0, 'fired: back to the rifle');
+  assert.equal(globals[names.mouseHeld], false, 'fire as it was');
+  game.frame();
+  assert.deepEqual(pressed, [6, 2], 'it waits for the reload before the next heal');
+  assert.ok(game.run('autodefib --off').includes('Auto defib off (1 heals).'));
+  player.hea = 130;
+});
+
+test('autodefib leaves the Medic Pistol alone unless pellets are allowed, and gunswap waits while it heals', () => {
+  const { game, globals, names, player, defib, pressed } = armed();
+  game.run('autodefib --off');
+  Object.assign(defib, { model: 'lazyrain_heal_pistol', [names.gunKind]: 0 });
+  player.hea = 10;
+  player.hmax = 100;
+  assert.ok(game.run('autodefib --on').some((line) => /only the Medic Pistol/.test(line)));
+  game.frame();
+  assert.deepEqual(pressed, []);
+  game.run('set autodefib_pellet on');
+  game.run('gunswap --on --fire');
+  game.frame();
+  assert.equal(player.curwea, 2, 'the pistol, and gunswap did not switch away');
+  assert.deepEqual(pressed, [6]);
+  Object.assign(defib, { ready: false });
+  game.frame();
+  game.frame();
+  assert.match(pressed.join(), /9/, 'gunswap goes on after the heal');
+  game.run('gunswap --off');
+  game.run('autodefib --off');
+  game.run('unset autodefib_pellet');
+  assert.equal(globals[names.mouseHeld], false);
+  player.hea = 130;
+});

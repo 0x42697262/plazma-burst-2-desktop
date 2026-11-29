@@ -12,3 +12,4 @@ export const HEAL_GIVE_UP_TICKS = 30;
 export const DIGIT_KEY_CODE_ZERO = 48;
 export const MIN_SWAP_GUNS = 2;
 export const POWER_DECIMALS = 1;
+export const HOLSTER_SLOT = 0;

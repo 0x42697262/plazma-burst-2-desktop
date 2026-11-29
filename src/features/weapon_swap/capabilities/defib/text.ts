@@ -1,0 +1,33 @@
+export const TEXT = Object.freeze({
+  usage: 'autodefib [--on [--at <percent>] | --off | --toggle]',
+  desc: 'Switch to the defibrillator when your health is low, fire it once, and switch back',
+  clientOnly: 'your own guns',
+  about: [
+    'While it is on, every tick it checks your health. Below autodefib_at percent of your',
+    'maximum (40 by default), with an area defibrillator that is ready, it switches to it,',
+    'holds fire until it has fired, and switches back to the gun you had. It waits for the',
+    'defibrillator to reload before the next heal, and gives up after a second if the shot',
+    'never comes. gunswap pauses while it heals. autodefib_pellet on also lets it use the',
+    'Medic Pistol, a slot 6 gun that shoots healing pellets, when you carry no area one.',
+  ],
+  args: [
+    ['--on, --off, --toggle', 'start, stop, or switch it'],
+    ['--at <percent>', 'set autodefib_at, the health share that starts a heal'],
+  ],
+  examples: [
+    ['autodefib --on', 'heal below 40% of your health'],
+    ['autodefib --on --at 25', 'heal below 25%'],
+    ['bind --toggle shift+h "autodefib --on" "autodefib --off"', 'switch it on and off with Shift+H'],
+  ],
+  usageError: 'usage: autodefib [--on [--at <percent>] | --off | --toggle]',
+  started: (percent: number) => `Auto defib on: below ${percent}% health.`,
+  noDefib: 'You carry no area defibrillator yet: it heals once you pick one up.',
+  pelletOnly: 'You carry only the Medic Pistol: its pellets heal whom they hit, not you.',
+  stopped: (heals: number) => `Auto defib off (${heals} heals).`,
+  status: (state: string, percent: number, pellet: string, gun: string) => `Auto defib is ${state}: below ${percent}% health, pellets ${pellet}. Heal gun: ${gun}.`,
+  on: 'on',
+  off: 'off',
+  allowed: 'allowed',
+  notAllowed: 'not allowed',
+  noGun: 'none carried',
+});
