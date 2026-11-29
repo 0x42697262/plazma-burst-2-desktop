@@ -3,7 +3,8 @@ import { CAPABILITY } from '#shared/features/keys.ts';
 import { settings } from '#console/kernel/state/store.ts';
 import { AREA_HEAL_KIND, HEAL_GIVE_UP_TICKS, HOLSTER_SLOT, NO_GUN } from '../../constants.ts';
 import { HEAL_BLOCK, HEAL_WHEN, OVERRIDE_NAME, OWNER, type HealBlock, type HealWhen } from '../../keys.ts';
-import { bodyOf, carriedGuns, currentGun } from '../../adapters/game-weapons.ts';
+import { bodyOf, carriedGuns, currentGun, meAndMates } from '../../adapters/game-weapons.ts';
+import { canFire, isTriggered, teammatesToHeal } from '../../domain/team.ts';
 import { healBlocker, healGunOf, isHealGun, wantsHeal, type HealRules } from '../../domain/defib.ts';
 import { print } from '#console/kernel/ui/log.ts';
 import { COLOR } from '#console/kernel/core/keys.ts';
@@ -49,9 +50,9 @@ function rememberSlot(): void {
   if (held && !isHealGun(held)) defib.lastSlot = held.slot;
 }
 
-function startHeal(): void {
-  const gun = healGunOf(carriedGuns(), allowsPellet());
-  if (!gun?.ready || !needsHeal(gun) || !claim(OWNER.defib)) return;
+function startHeal(gun: ArmedGun, single: boolean): boolean {
+  if (!gun.ready || !claim(OWNER.defib)) return false;
+  defib.single = single;
   const back = currentSlot();
   defib.backSlot = back === NO_GUN || back === gun.slot ? defib.lastSlot : back;
   defib.gunIndex = gun.index;
@@ -59,6 +60,7 @@ function startHeal(): void {
   defib.ticks = 0;
   switchTo(gun.slot);
   holdFireFor(OWNER.defib);
+  return true;
 }
 
 function keepHealing(tick: number): void {
@@ -73,11 +75,11 @@ function keepHealing(tick: number): void {
     defib.fired = true;
     defib.ticks = 0;
     letFireGo(OWNER.defib);
-    if (gun.kind !== AREA_HEAL_KIND || !needsHeal(gun)) finish(true);
+    if (defib.single || gun.kind !== AREA_HEAL_KIND || !needsHeal(gun)) finish(true);
     return;
   }
   defib.fired = false;
-  if (!needsHeal(gun) || defib.ticks > HEAL_GIVE_UP_TICKS) {
+  if ((!defib.single && !needsHeal(gun)) || defib.ticks > HEAL_GIVE_UP_TICKS) {
     finish(true);
     return;
   }
@@ -102,6 +104,7 @@ function apply({ running, tick }: OverrideContext): void {
     return;
   }
   sayWhyWhenDown();
+  trackTrigger();
   if (bodyOf().hp <= 0) {
     finish(false);
     return;
@@ -111,7 +114,40 @@ function apply({ running, tick }: OverrideContext): void {
     return;
   }
   rememberSlot();
-  startHeal();
+  watch();
+}
+
+function teammateDue(): number | null {
+  if (settings.effective(SETTING.team) === false) return null;
+  const seen = meAndMates();
+  const due = seen ? teammatesToHeal(seen.me, seen.mates) : [];
+  for (const index of [...defib.shotFor]) if (!due.includes(index)) defib.shotFor.delete(index);
+  return due.find((index) => !defib.shotFor.has(index)) ?? null;
+}
+
+function watch(): void {
+  const gun = healGunOf(carriedGuns(), allowsPellet());
+  if (!gun?.ready || !canFire(bodyOf())) return;
+  if (needsHeal(gun)) {
+    if (startHeal(gun, false)) defib.pending = false;
+    return;
+  }
+  if (defib.pending) {
+    if (startHeal(gun, true)) defib.pending = false;
+    return;
+  }
+  const mate = teammateDue();
+  if (mate !== null && startHeal(gun, true)) {
+    defib.shotFor.add(mate);
+    defib.teamHeals++;
+  }
+}
+
+function trackTrigger(): void {
+  const triggered = isTriggered(bodyOf(), healRules());
+  if (triggered && !defib.wasTriggered && settings.effective(SETTING.once) !== false) defib.pending = true;
+  if (!triggered) defib.pending = false;
+  defib.wasTriggered = triggered;
 }
 
 export const defibOverride: FrameOverride = Object.freeze({ name: OVERRIDE_NAME.defib, capability: CAPABILITY.weaponSwap.defib, apply, cleanup: stopDefib });

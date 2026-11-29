@@ -5,7 +5,7 @@ import { HEAL_WHEN } from '../../keys.ts';
 
 const DEFIB = CAPABILITY.weaponSwap.defib;
 
-export const SETTING = Object.freeze({ at: 'autodefib_at', pellet: 'autodefib_pellet', when: 'autodefib_when', broken: 'autodefib_broken' });
+export const SETTING = Object.freeze({ at: 'autodefib_at', pellet: 'autodefib_pellet', when: 'autodefib_when', broken: 'autodefib_broken', once: 'autodefib_once', team: 'autodefib_team' });
 export const COMMAND = Object.freeze({ name: 'autodefib', aliases: Object.freeze(['autoheal']) });
 export const RUN_OPTION = Object.freeze({ on: 'on', off: 'off', toggle: 'toggle', at: 'at', when: 'when' });
 export const PHASE = Object.freeze({ watch: 'watch', heal: 'heal' } as const);
@@ -23,6 +23,14 @@ export const SETTINGS: Readonly<Record<string, KeySpec>> = Object.freeze({
   [SETTING.broken]: {
     capability: DEFIB, type: SETTING_TYPE.bool, group: GROUP.gun, default: true,
     desc: 'Heal while you crawl with broken legs. A heal does not mend them, so you stay down and it fires every reload up to half your health; off leaves crawling alone. Broken arms cannot fire, so they never heal',
+  },
+  [SETTING.once]: {
+    capability: DEFIB, type: SETTING_TYPE.bool, group: GROUP.gun, default: true,
+    desc: 'Fire the defibrillator once each time you cross into autodefib_when (knocked down, or below autodefib_at), even when it cannot heal you there (standing). On by default',
+  },
+  [SETTING.team]: {
+    capability: DEFIB, type: SETTING_TYPE.bool, group: GROUP.gun, default: true,
+    desc: 'Fire the defibrillator once when a teammate in its reach is knocked down or dead (it revives them), once each time. On by default',
   },
   [SETTING.pellet]: {
     capability: DEFIB, type: SETTING_TYPE.bool, group: GROUP.gun, default: false,

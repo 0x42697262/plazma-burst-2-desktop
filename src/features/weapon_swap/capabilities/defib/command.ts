@@ -9,6 +9,7 @@ import { AREA_HEAL_KIND } from '../../constants.ts';
 import { COMMAND, RUN_OPTION, SETTING } from './keys.ts';
 import { defib } from './state.ts';
 import { allowsPellet, blocker, healRules, stopDefib } from './override.ts';
+import { settings } from '#console/kernel/state/store.ts';
 import { HEAL_WHEN } from '../../keys.ts';
 import { TEXT } from './text.ts';
 
@@ -21,7 +22,11 @@ function whenText(): string {
 function start(): void {
   defib.active = true;
   defib.heals = 0;
+  defib.teamHeals = 0;
   defib.wasDown = false;
+  defib.wasTriggered = false;
+  defib.pending = false;
+  defib.shotFor.clear();
   print(TEXT.started(whenText()), COLOR.ok);
   const gun = healGunOf(carriedGuns(), true);
   if (!gun) print(TEXT.noDefib, COLOR.hint);
@@ -30,15 +35,16 @@ function start(): void {
 }
 
 function stop(): void {
-  const { heals } = defib;
+  const { heals, teamHeals } = defib;
   stopDefib();
-  print(TEXT.stopped(heals), COLOR.ok);
+  print(TEXT.stopped(heals, teamHeals), COLOR.ok);
 }
 
 function status(): void {
   const gun = healGunOf(carriedGuns(), allowsPellet());
   const broken = healRules().broken ? TEXT.included : TEXT.leftOut;
   print(TEXT.status(defib.active ? TEXT.on : TEXT.off, whenText(), broken, allowsPellet() ? TEXT.allowed : TEXT.notAllowed, gun ? gunName(gun.model) : TEXT.noGun), COLOR.title);
+  print(TEXT.extras(settings.effective(SETTING.once) !== false ? TEXT.on : TEXT.off, settings.effective(SETTING.team) !== false ? TEXT.on : TEXT.off));
   if (!me()) return;
   const why = blocker();
   print(why === null ? TEXT.nowHealing : TEXT.now(TEXT.why[why]), why === null ? COLOR.ok : COLOR.hint);

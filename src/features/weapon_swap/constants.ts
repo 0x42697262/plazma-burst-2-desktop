@@ -17,3 +17,4 @@ export const VISIT_LEAD_TICKS = 2;
 export const VISIT_COST_TICKS = VISIT_LEAD_TICKS + DRAW_TICKS;
 export const STUCK_TICKS = DRAW_TICKS + 6;
 export const NO_KIND = -1;
+export const TEAM_REACH = Object.freeze({ side: 50, above: 70, below: 30 });

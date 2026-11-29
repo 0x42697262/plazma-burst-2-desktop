@@ -2,10 +2,11 @@ import { game } from '#console/kernel/game/bindings.ts';
 import { GAME_FIELDS } from '#console/kernel/game/fields.ts';
 import { PICKED_BY } from '#console/kernel/game/keys.ts';
 import { DIGIT_KEY_CODE_ZERO, FIRST_RELOAD_FRAME, NO_GUN } from '../constants.ts';
-import { ALIVE_FIELD, CURRENT_GUN_FIELD, DIGIT_CODE_PREFIX, FRAMES_FIELD, MODEL_FIELD, POWER_FIELD, READY_FIELD, TOTAL_FRAMES_FIELD } from '../keys.ts';
+import { ALIVE_FIELD, TEAM_FIELD, CURRENT_GUN_FIELD, DIGIT_CODE_PREFIX, FRAMES_FIELD, MODEL_FIELD, POWER_FIELD, READY_FIELD, TOTAL_FRAMES_FIELD } from '../keys.ts';
 import { chargesOf, nextCharge, type Charge } from '../domain/charge.ts';
 import type { ArmedGun } from '../domain/plan.ts';
 import type { Body } from '../domain/defib.ts';
+import type { Mate, Me } from '../domain/team.ts';
 
 type Bag = Record<string, unknown>;
 type WeaponBindings = Readonly<{
@@ -77,6 +78,24 @@ export const gunName = (model: string): string => {
     return model;
   }
 };
+
+export function meAndMates(): { me: Me; mates: Mate[] } | null {
+  const mine = bind.me();
+  const all = bind.chars() ?? [];
+  const meBag = bagOf(all[mine]);
+  if (!meBag) return null;
+  const mates: Mate[] = [];
+  all.forEach((entry, index) => {
+    const mate = bagOf(entry);
+    if (!mate || mate[ALIVE_FIELD] === false) return;
+    mates.push({
+      index, team: numberOf(mate[TEAM_FIELD], NO_GUN), x: numberOf(mate.x), y: numberOf(mate.y), hp: numberOf(mate[GAME_FIELDS.HP]),
+      down: mate[GAME_FIELDS.DYING] === true, dead: mate[GAME_FIELDS.DEAD] === true,
+      headless: mate[GAME_FIELDS.HEAD_OFF] === true || mate[GAME_FIELDS.FACE_GONE] === true,
+    });
+  });
+  return { me: { index: mine, team: numberOf(meBag[TEAM_FIELD], NO_GUN), x: numberOf(meBag.x), y: numberOf(meBag.y) }, mates };
+}
 
 export const switchToSlot = (slot: number): void => { bind.tapKey(DIGIT_KEY_CODE_ZERO + slot, String(slot), DIGIT_CODE_PREFIX + String(slot)); };
 export const isFireHeld = (): boolean => bind.isMouseHeld();

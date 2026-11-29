@@ -23,3 +23,4 @@ export const HEAL_BLOCK = Object.freeze({
   notDown: 'notDown', notLow: 'notLow', reloading: 'reloading',
 } as const);
 export type HealBlock = (typeof HEAL_BLOCK)[keyof typeof HEAL_BLOCK];
+export const TEAM_FIELD = 'team';
