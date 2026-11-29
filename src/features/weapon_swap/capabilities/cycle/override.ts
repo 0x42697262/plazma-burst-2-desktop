@@ -7,7 +7,7 @@ import { currentGun, isFireHeld } from '../../adapters/game-weapons.ts';
 import { nextSlot } from '../../domain/plan.ts';
 import { claim, currentSlot, holdFireFor, letFireGo, ownedByOther, release, switchTo } from '../../services/control.ts';
 import { cycle } from './state.ts';
-import { orderSetting, swappedGuns } from './guns.ts';
+import { handRules, orderSetting, swappedGuns } from './guns.ts';
 
 export function stopCycle(): void {
   cycle.active = false;
@@ -40,7 +40,7 @@ function apply({ character, running }: OverrideContext): void {
   if (cycle.holdsFire) holdFireFor(OWNER.cycle);
   if (!cycle.holdsFire && !isFireHeld()) return;
   if (startFirst()) return;
-  const slot = nextSlot({ guns: swappedGuns(cycle.slots), current: currentGun(), order: orderSetting(), drawTicks: DRAW_TICKS });
+  const slot = nextSlot({ guns: swappedGuns(cycle.slots), current: currentGun(), order: orderSetting(), drawTicks: DRAW_TICKS, hand: handRules() });
   if (slot !== null && slot !== currentSlot()) switchTo(slot);
 }
 

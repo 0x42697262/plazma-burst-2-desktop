@@ -5,7 +5,7 @@ import { ORDER } from '../../keys.ts';
 
 const CYCLE = CAPABILITY.weaponSwap.cycle;
 
-export const SETTING = Object.freeze({ slots: 'gunswap_slots', order: 'gunswap_order' });
+export const SETTING = Object.freeze({ slots: 'gunswap_slots', order: 'gunswap_order', handWorth: 'gunswap_hand_worth', handMax: 'gunswap_hand_max', handShare: 'gunswap_hand_share' });
 export const COMMAND = Object.freeze({ name: 'gunswap', aliases: Object.freeze(['swapfire']), plan: 'plan' });
 export const RUN_OPTION = Object.freeze({ on: 'on', off: 'off', toggle: 'toggle', fire: 'fire', start: 'start' });
 
@@ -17,5 +17,17 @@ export const SETTINGS: Readonly<Record<string, KeySpec>> = Object.freeze({
   [SETTING.order]: {
     capability: CYCLE, type: SETTING_TYPE.bool, group: GROUP.gun, extraValues: [ORDER.reload, ORDER.damage], default: ORDER.reload, example: ORDER.damage,
     desc: 'Which ready gun gunswap fires first: "reload" (the default) the one with the longest reload, "damage" the one with the most power per shot',
+  },
+  [SETTING.handWorth]: {
+    capability: CYCLE, type: SETTING_TYPE.number, group: GROUP.gun, min: 0, max: 10, default: 1, example: '1.5',
+    desc: 'For a gun that reloads only in hand: gunswap switches to it only when its shot is worth this many times what your other guns would fire while it charges. 1 (the default) is break-even, 1.5 needs 50% more, 0 always switches',
+  },
+  [SETTING.handMax]: {
+    capability: CYCLE, type: SETTING_TYPE.int, group: GROUP.gun, min: 0, max: 10000, default: 0, example: '800',
+    desc: 'For a gun that reloads only in hand: skip it when it needs longer than this in hand, in milliseconds. 0 (the default) is no limit',
+  },
+  [SETTING.handShare]: {
+    capability: CYCLE, type: SETTING_TYPE.number, group: GROUP.gun, min: 0.05, max: 1, default: 1, example: '0.5',
+    desc: 'For a gun that reloads only in hand: skip it when the part in hand is more than this share of its whole reload. 1 (the default) is no limit',
   },
 });

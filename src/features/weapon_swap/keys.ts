@@ -16,3 +16,5 @@ export const HEAL_WHEN = Object.freeze({ critical: 'critical', low: 'low', both:
 export type HealWhen = (typeof HEAL_WHEN)[keyof typeof HEAL_WHEN];
 export const HELD_CHECK = /\.picken_by\]\[[^\]]+\]\s*!=\s*this\.[^)\s]+\)\s*\{?\s*this\.gotoAndPlay\((\d+)\)/;
 export const FRAMES_FIELD = 'frames';
+export const HAND_SKIP = Object.freeze({ worth: 'worth', max: 'max', share: 'share' } as const);
+export type HandSkipWhy = (typeof HAND_SKIP)[keyof typeof HAND_SKIP];

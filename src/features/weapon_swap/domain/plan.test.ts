@@ -44,3 +44,11 @@ test('a slot list is digits from 1 to 9, without repeats', () => {
   assert.throws(() => parseSlots('2,2'), /2/);
   assert.throws(() => parseSlots('x'), /x/);
 });
+
+test('a gun that needs time in hand is left out while it would lose damage', () => {
+  const fast = gun(2, 10, { power: 1.6 });
+  const sniper = gun(4, 58, { power: 5, handTicks: 38, held: 38, ready: false, remaining: 0 });
+  const plan = (worth: number) => nextSlot({ guns: [fast, sniper], current: fast.index, order: 'reload', drawTicks: 2.5, hand: { worth, maxTicks: 0, share: 1 } });
+  assert.equal(plan(1), 2, 'loses about 1.1 a shot: the rifle');
+  assert.equal(plan(0), 4, 'worth 0: always');
+});

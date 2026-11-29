@@ -186,6 +186,10 @@ test('gunswap uses a gun that reloads only in hand: once its holstered part is d
   const sniper: Record<string, unknown> = { ...guns[0], model: 'gun_sniper_test', totalFrames: 60, [names.gunSlot]: 8, ready: false, [names.gunReload]: 5 };
   guns.push(sniper);
   game.run('set gunswap_slots 2,8');
+  sniper[names.gunReload] = 10;
+  assert.match(game.run('gunswap plan').join('\n'), /8 {2}name of gun_sniper_test .* {2}skipped: loses 15\.7 a shot \(gunswap_hand_worth\)/, 'by default: 1 power against the rifle in 50 ticks');
+  sniper[names.gunReload] = 5;
+  game.run('set gunswap_hand_worth 0');
   game.run('gunswap --on --fire');
   game.frame();
   assert.deepEqual(pressed, [], 'holstered part not done: the rifle stays');
@@ -202,5 +206,6 @@ test('gunswap uses a gun that reloads only in hand: once its holstered part is d
   assert.deepEqual(pressed, [8, 2]);
   game.run('gunswap --off');
   game.run('unset gunswap_slots');
+  game.run('unset gunswap_hand_worth');
   guns.pop();
 });

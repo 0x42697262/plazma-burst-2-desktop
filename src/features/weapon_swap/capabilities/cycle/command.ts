@@ -3,18 +3,25 @@ import { print } from '#console/kernel/ui/log.ts';
 import { COLOR } from '#console/kernel/core/keys.ts';
 import { takeValueOptions } from '#console/kernel/core/args.ts';
 import { MIN_SWAP_GUNS, MS_PER_TICK, POWER_DECIMALS } from '../../constants.ts';
-import { ORDER, SLOT_JOIN, SLOT_LIST_SEPARATOR } from '../../keys.ts';
+import { HAND_SKIP, ORDER, SLOT_JOIN, SLOT_LIST_SEPARATOR } from '../../keys.ts';
 import { carriedGuns, gunName, me } from '../../adapters/game-weapons.ts';
 import { ordered, parseSlots, type ArmedGun } from '../../domain/plan.ts';
 import { COMMAND, RUN_OPTION } from './keys.ts';
 import { cycle } from './state.ts';
-import { orderSetting, slotsSetting, swappedGuns } from './guns.ts';
+import { handRules, orderSetting, slotsSetting, swappedGuns } from './guns.ts';
+import { handSkip, type HandSkip } from '../../domain/hand.ts';
 import { stopCycle } from './override.ts';
 import { TEXT } from './text.ts';
 
 
 const msOf = (ticks: number): string => TEXT.milliseconds(Math.round(ticks * MS_PER_TICK));
 const orderText = (): string => (orderSetting() === ORDER.damage ? TEXT.orderDamage : TEXT.orderReload);
+
+function skipText(skipped: HandSkip): string {
+  if (skipped.why === HAND_SKIP.max) return TEXT.skippedMax;
+  if (skipped.why === HAND_SKIP.share) return TEXT.skippedShare;
+  return TEXT.skippedWorth(skipped.loss.toFixed(POWER_DECIMALS));
+}
 
 function stateOf(gun: ArmedGun): string {
   if (gun.ready) return TEXT.ready;
@@ -30,7 +37,11 @@ function plan(): void {
     return;
   }
   print(TEXT.planTitle(guns.length), COLOR.title);
-  for (const gun of guns) print(TEXT.planRow(gun.slot, gunName(gun.model), msOf(gun.reloadTicks), stateOf(gun), gun.power.toFixed(POWER_DECIMALS)));
+  const rules = handRules();
+  for (const gun of guns) {
+    const skipped = handSkip(gun, guns, rules);
+    print(TEXT.planRow(gun.slot, gunName(gun.model), msOf(gun.reloadTicks), stateOf(gun), gun.power.toFixed(POWER_DECIMALS)) + (skipped ? skipText(skipped) : ''), skipped ? COLOR.muted : undefined);
+  }
   if (guns.some((gun) => gun.handTicks > 0)) print(TEXT.handNote, COLOR.hint);
   const used = new Set(guns.map((gun) => gun.index));
   const leftOut = carriedGuns().filter((gun) => !used.has(gun.index)).map((gun) => String(gun.slot));
