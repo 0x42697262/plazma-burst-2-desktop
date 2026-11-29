@@ -2,9 +2,12 @@ import type { FrameOverride, OverrideContext } from '#console/feature-types.ts';
 import { CAPABILITY } from '#shared/features/keys.ts';
 import { settings } from '#console/kernel/state/store.ts';
 import { AREA_HEAL_KIND, HEAL_GIVE_UP_TICKS, HOLSTER_SLOT, NO_GUN } from '../../constants.ts';
-import { HEAL_WHEN, OVERRIDE_NAME, OWNER, type HealWhen } from '../../keys.ts';
+import { HEAL_BLOCK, HEAL_WHEN, OVERRIDE_NAME, OWNER, type HealBlock, type HealWhen } from '../../keys.ts';
 import { bodyOf, carriedGuns, currentGun } from '../../adapters/game-weapons.ts';
-import { healGunOf, isHealGun, wantsHeal, type HealRules } from '../../domain/defib.ts';
+import { healBlocker, healGunOf, isHealGun, wantsHeal, type HealRules } from '../../domain/defib.ts';
+import { print } from '#console/kernel/ui/log.ts';
+import { COLOR } from '#console/kernel/core/keys.ts';
+import { TEXT } from './text.ts';
 import type { ArmedGun } from '../../domain/plan.ts';
 import { claim, currentSlot, holdFireFor, letFireGo, release, switchTo } from '../../services/control.ts';
 import { PHASE, SETTING } from './keys.ts';
@@ -82,8 +85,24 @@ function keepHealing(tick: number): void {
   holdFireFor(OWNER.defib);
 }
 
+export const blocker = (): HealBlock | null => healBlocker(bodyOf(), healRules(), healGunOf(carriedGuns(), allowsPellet()));
+
+function sayWhyWhenDown(): void {
+  const isDown = bodyOf().down;
+  if (isDown && !defib.wasDown) {
+    const why = blocker();
+    if (why !== null && why !== HEAL_BLOCK.reloading) print(TEXT.downNotHealing(TEXT.why[why]), COLOR.warn);
+  }
+  defib.wasDown = isDown;
+}
+
 function apply({ running, tick }: OverrideContext): void {
-  if (!defib.active || !running || bodyOf().hp <= 0) {
+  if (!defib.active || !running) {
+    finish(false);
+    return;
+  }
+  sayWhyWhenDown();
+  if (bodyOf().hp <= 0) {
     finish(false);
     return;
   }

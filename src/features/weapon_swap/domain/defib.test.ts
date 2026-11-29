@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { healGunOf, isHealGun, wantsHeal, type Body, type HealRules } from './defib.ts';
+import { healBlocker, healGunOf, isHealGun, wantsHeal, type Body, type HealRules } from './defib.ts';
 import type { ArmedGun } from './plan.ts';
 
 const gun = (slot: number, kind: number, extra: Partial<ArmedGun> = {}): ArmedGun => ({
@@ -45,4 +45,19 @@ test('low: below the share, but standing only a heal that works standing (the pe
   assert.equal(wantsHeal(body({ hp: 100 }), rules({ when: 'both' }), false), true);
   assert.equal(wantsHeal(body({ hp: 20, down: true }), rules({ when: 'both', atPercent: 1 }), true), true, 'both: critical alone is enough');
   assert.equal(wantsHeal(body({ hp: 160, down: true }), rules({ when: 'low', atPercent: 60 }), true), false, 'down above half: the area heal adds nothing');
+});
+
+test('healBlocker names what stops a heal, in the order it is checked', () => {
+  const area = gun(6, 7);
+  const down = body({ hp: 20, down: true });
+  assert.equal(healBlocker(down, rules(), area), null);
+  assert.equal(healBlocker(body({ hp: 0, down: true }), rules(), area), 'noHealth');
+  assert.equal(healBlocker({ ...down, armsBroken: true }, rules(), area), 'armsBroken');
+  assert.equal(healBlocker({ ...down, legsBroken: true }, rules({ broken: false }), area), 'crawlingOff');
+  assert.equal(healBlocker(down, rules(), null), 'noGun');
+  assert.equal(healBlocker(body({ hp: 20 }), rules(), area), 'standing');
+  assert.equal(healBlocker(body({ hp: 200, down: true }), rules(), area), 'aboveHalf');
+  assert.equal(healBlocker(down, rules(), { ...area, ready: false }), 'reloading');
+  assert.equal(healBlocker(body({ hp: 200 }), rules({ when: 'low' }), gun(6, 0, { bullet: 41 })), 'notLow');
+  assert.equal(healBlocker(body({ hp: 20 }), rules({ when: 'critical' }), gun(6, 0, { bullet: 41 })), 'notDown');
 });

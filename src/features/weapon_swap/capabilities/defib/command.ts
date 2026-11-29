@@ -3,12 +3,12 @@ import { print } from '#console/kernel/ui/log.ts';
 import { COLOR } from '#console/kernel/core/keys.ts';
 import { takeValueOptions } from '#console/kernel/core/args.ts';
 import { setKey } from '#console/kernel/commands/settings.ts';
-import { carriedGuns, gunName } from '../../adapters/game-weapons.ts';
+import { carriedGuns, gunName, me } from '../../adapters/game-weapons.ts';
 import { healGunOf } from '../../domain/defib.ts';
 import { AREA_HEAL_KIND } from '../../constants.ts';
 import { COMMAND, RUN_OPTION, SETTING } from './keys.ts';
 import { defib } from './state.ts';
-import { allowsPellet, healRules, stopDefib } from './override.ts';
+import { allowsPellet, blocker, healRules, stopDefib } from './override.ts';
 import { HEAL_WHEN } from '../../keys.ts';
 import { TEXT } from './text.ts';
 
@@ -21,6 +21,7 @@ function whenText(): string {
 function start(): void {
   defib.active = true;
   defib.heals = 0;
+  defib.wasDown = false;
   print(TEXT.started(whenText()), COLOR.ok);
   const gun = healGunOf(carriedGuns(), true);
   if (!gun) print(TEXT.noDefib, COLOR.hint);
@@ -38,6 +39,9 @@ function status(): void {
   const gun = healGunOf(carriedGuns(), allowsPellet());
   const broken = healRules().broken ? TEXT.included : TEXT.leftOut;
   print(TEXT.status(defib.active ? TEXT.on : TEXT.off, whenText(), broken, allowsPellet() ? TEXT.allowed : TEXT.notAllowed, gun ? gunName(gun.model) : TEXT.noGun), COLOR.title);
+  if (!me()) return;
+  const why = blocker();
+  print(why === null ? TEXT.nowHealing : TEXT.now(TEXT.why[why]), why === null ? COLOR.ok : COLOR.hint);
 }
 
 function run(args: readonly string[]): void {

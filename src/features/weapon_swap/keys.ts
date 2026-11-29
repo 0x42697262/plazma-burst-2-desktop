@@ -18,3 +18,8 @@ export const HELD_CHECK = /\.picken_by\]\[[^\]]+\]\s*!=\s*this\.[^)\s]+\)\s*\{?\
 export const FRAMES_FIELD = 'frames';
 export const HAND_SKIP = Object.freeze({ worth: 'worth', max: 'max', share: 'share' } as const);
 export type HandSkipWhy = (typeof HAND_SKIP)[keyof typeof HAND_SKIP];
+export const HEAL_BLOCK = Object.freeze({
+  noHealth: 'noHealth', armsBroken: 'armsBroken', crawlingOff: 'crawlingOff', noGun: 'noGun', standing: 'standing', aboveHalf: 'aboveHalf',
+  notDown: 'notDown', notLow: 'notLow', reloading: 'reloading',
+} as const);
+export type HealBlock = (typeof HEAL_BLOCK)[keyof typeof HEAL_BLOCK];

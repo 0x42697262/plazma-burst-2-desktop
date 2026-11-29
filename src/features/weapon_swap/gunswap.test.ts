@@ -247,3 +247,28 @@ test('gunswap and autodefib go by what a gun is, not by its slot: a rifle in slo
   player[names.dying] = false;
   player.hea = 130;
 });
+
+test('autodefib says why it is not healing: in its status, and once when you are knocked down', () => {
+  const { game, names, player, defib } = armed();
+  game.run('autodefib --off');
+  player.hea = 20;
+  player.hmax = 100;
+  player[names.dying] = false;
+  assert.match(game.run('autodefib').join('\n'), /Now: not healing: you are standing, and the area defibrillator heals you only while you are knocked down\./);
+  game.run('autodefib --on');
+  player[names.dying] = true;
+  player[names.armsBroken] = true;
+  game.log.printed.length = 0;
+  game.frame();
+  game.frame();
+  const said = game.log.printed.map(String).filter((line) => line.startsWith('Knocked down'));
+  assert.deepEqual(said, ['Knocked down, but autodefib is not healing: your arms are broken, so you cannot fire.'], 'once, not every tick');
+  player[names.armsBroken] = false;
+  defib.ready = false;
+  assert.match(game.run('autodefib').join('\n'), /Now: not healing: the defibrillator is reloading\./);
+  defib.ready = true;
+  assert.match(game.run('autodefib').join('\n'), /Now: it would heal\./);
+  game.run('autodefib --off');
+  player[names.dying] = false;
+  player.hea = 130;
+});
