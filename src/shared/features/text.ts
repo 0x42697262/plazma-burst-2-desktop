@@ -12,7 +12,7 @@ export const FEATURE_DESCRIPTION: Readonly<Record<FeatureId, string>> = Object.f
   [FEATURE.wire]: 'wire: send a protocol message by name, with scaled fields and target lookup',
   [FEATURE.health]: 'heal, hp and revive, and the keys god, max_hp, hp_bonus, hp_bonus_pct',
   [FEATURE.weaponSwap]: 'gunswap and autodefib: switch between your guns as each one reloads, and switch to the defibrillator when your health is low',
-  [FEATURE.movement]: 'The keys speed, jump, gravity, fly, fly_speed, swords, world_gravity',
+  [FEATURE.movement]: 'The keys speed, jump, gravity, fly, fly_speed, swords, world_gravity, and the selfboost command',
   [FEATURE.guns]: 'Gun list, give and drop, gun overrides',
   [FEATURE.binds]: 'Key binds and the keyname helper',
   [FEATURE.triggers]: 'Map triggers, regions, variables and the logic view',

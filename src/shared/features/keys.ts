@@ -80,7 +80,7 @@ export const CAPABILITY = Object.freeze({
   wire: Object.freeze({ send: 'wire.send', list: 'wire.list', help: 'wire.help', lobby: 'wire.lobby', match: 'wire.match' }),
   health: Object.freeze({ god: 'health.god', hp: 'health.hp', heal: 'health.heal', revive: 'health.revive' }),
   movement: Object.freeze({
-    speed: 'movement.speed', jump: 'movement.jump', gravity: 'movement.gravity', fly: 'movement.fly', swords: 'movement.swords', worldGravity: 'movement.world_gravity',
+    speed: 'movement.speed', jump: 'movement.jump', gravity: 'movement.gravity', fly: 'movement.fly', swords: 'movement.swords', worldGravity: 'movement.world_gravity', selfboost: 'movement.selfboost',
   }),
 });
 

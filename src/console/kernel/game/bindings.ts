@@ -75,6 +75,12 @@ export const game = {
   me: (): number => read('me') as number,
   charCount: (): number => read('charCount') as number,
   playerDt: (): number => read('playerDt') as number,
+  stepDt: (): number => read('stepDt') as number,
+  frameBase: (): number => read('frameBase') as number,
+  holdStep: (step: number): void => {
+    write('stepDt', step);
+    write('playerDt', step);
+  },
   keyUp: (): unknown => read('keyUp'),
   keyDown: (): unknown => read('keyDown'),
   refreshChar: (index: number): unknown => call('refreshChar', index),
@@ -109,7 +115,9 @@ export const game = {
   teleportFx: (atX: number, atY: number): unknown => call('effect', atX, atY, bagOf(read('effectTypes'))[nameOf('effectTeleport')], 0, 0),
 
   isMouseHeld: (): boolean => read('mouseHeld') === true,
-  holdKeys: (held: Partial<Record<'ragdoll' | 'mouse' | 'left' | 'right', boolean>>): void => {
+  isRagdollHeld: (): boolean => read('ragdollKey') === true,
+  holdKeys: (held: Partial<Record<'up' | 'ragdoll' | 'mouse' | 'left' | 'right', boolean>>): void => {
+    if (held.up !== undefined) write('keyUp', held.up);
     if (held.ragdoll !== undefined) write('ragdollKey', held.ragdoll);
     if (held.mouse !== undefined) write('mouseHeld', held.mouse);
     if (held.left !== undefined) write('keyLeft', held.left);

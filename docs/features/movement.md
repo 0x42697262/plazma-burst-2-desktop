@@ -117,3 +117,34 @@ overrides in `src/console/kernel/overrides/frame.ts`.
     climb was confirmed in a real window, not headless.
 - Client-only. With the flag off, the keys do not exist; saved values are kept but not
   applied.
+
+## selfboost: the selfboost on one command
+
+Capability `movement.selfboost`. Code: `src/features/movement/capabilities/selfboost/`. It is the
+`selfboost-directional` hook as a console command: `selfboost 500`, or `bind h "selfboost 500"`.
+
+- `selfboost [height]` runs the boost: key 0 (swords), W (jump), then X (ragdoll) and the left
+  mouse button held, on a schedule in game frames counted from the command (`TIMING` in
+  `constants.ts`: swords 0, jump down 0, click down 3, X down 5, W up 40, X up 40, click up 50).
+  The swing goes toward your cursor. No height means 550. `selfboost stop` lets go of everything.
+- Cursor within `selfboost_snap_up_degrees` (18) of straight up, or on you (under 40 units): the
+  boost is pinned to the height. Farther off: the normal sideways boost, with the game's own
+  random height; nothing below applies except the steady step.
+- Pinned: your aim (`tarx`, `tary`, getters on your character only, like `fly sweep`) is held
+  `selfboost_range` (400) from you, in the direction your cursor had at the command; the game's
+  own writes are kept aside and put back. In approved matches the range is cut to 1000
+  (`bypass checks` lifts it). It refuses to start while `fly sweep` holds the aim.
+- Pinned: `selfboost_calm_start` (on) zeroes your points' speed at the command. Six frames later
+  (click frame plus 3) it scales your points' upward speed every frame to the speed from which
+  gravity stops you exactly at the height: `sqrt(2 * a * remaining / step)`, with `a` learned from
+  how much the game slowed you since the last frame. One frame scales by at most
+  `selfboost_max_correction` (5). It ends when you stop rising, or after `selfboost_give_up_frames`
+  (150) frames without leaving the ground. It prints `selfboost rose N of H` once you have landed
+  or 90 frames after.
+- Steady step: while a boost runs and for 90 frames after, `stepDt` and `playerDt` are set each
+  frame to the exact step for the FPS setting (`frameBase` times the tick length), as the hook did
+  at the end of `updateStep`. The console's `ENTER_FRAME` listener runs after the game's tick,
+  so this is the step the next tick uses; verify live with the `peak` line.
+- A key that was already held when the command ran (W, X or the left button) is not let go.
+  The hook tracked real key events instead; this only looks at the game's flags at the start.
+- Dying, a pause or leaving the level lets go of the keys and the aim.
