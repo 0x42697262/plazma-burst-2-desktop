@@ -133,7 +133,8 @@ Capability `movement.selfboost`. Code: `src/features/movement/capabilities/selfb
 - Pinned: your aim (`tarx`, `tary`, getters on your character only, like `fly sweep`) is held
   `selfboost_range` (400) from you, in the direction your cursor had at the command; the game's
   own writes are kept aside and put back. In approved matches the range is cut to 1000
-  (`bypass checks` lifts it). It refuses to start while `fly sweep` holds the aim.
+  (`bypass checks` lifts it). It refuses to start while anything else, such as `fly sweep`, holds the aim (it checks for
+  getters on `tarx`/`tary`, so it needs nothing from the `fly` capability).
 - Pinned: `selfboost_calm_start` (on) zeroes your points' speed at the command. Six frames later
   (click frame plus 3) it scales your points' upward speed every frame to the speed from which
   gravity stops you exactly at the height: `sqrt(2 * a * remaining / step)`, with `a` learned from

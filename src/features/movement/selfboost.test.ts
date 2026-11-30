@@ -224,10 +224,11 @@ test('in an approved match the held aim stays within 1000 of you', () => {
   game.globals[game.names.net].match_details = null;
 });
 
-test('"selfboost" will not start while "fly sweep" holds your aim', () => {
+test('"selfboost" will not start while another command, such as "fly sweep", holds your aim', () => {
   game.run('fps 60 high');
   game.run('fly sweep --on');
-  assert.match(errorsOf(game.run('selfboost 500'))[0] ?? '', /stop "fly sweep" first/);
+  game.frame(3);
+  assert.match(errorsOf(game.run('selfboost 500'))[0] ?? '', /something else already holds your aim/);
   game.run('fly sweep --off');
 });
 

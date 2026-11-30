@@ -8,6 +8,9 @@ let pinned: PinnedAim | null = null;
 
 export const isAimPinned = (): boolean => pinned !== null;
 
+export const isAimHeldByAnother = (character: AimHolder): boolean => pinned === null
+  && (typeof Object.getOwnPropertyDescriptor(character, AIM_X_FIELD)?.get === 'function' || typeof Object.getOwnPropertyDescriptor(character, AIM_Y_FIELD)?.get === 'function');
+
 export function aimOffset(character: AimHolder): { x: number; y: number } {
   return { x: Number(character[AIM_X_FIELD]) - character.x, y: Number(character[AIM_Y_FIELD]) - character.y };
 }

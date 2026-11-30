@@ -6,7 +6,7 @@ import type { MovingCharacter } from '#console/kernel/game/types.ts';
 import { settings } from '#console/kernel/state/store.ts';
 import { protectionHint } from '#console/kernel/ports/protection.ts';
 import { SELFBOOST_COMMAND, SETTING } from '../../keys.ts';
-import { sweep } from '../fly/sweep.ts';
+import { isAimHeldByAnother } from './aim.ts';
 import { DECIMALS, DEFAULT_HEIGHT, MAX_HEIGHT, MIN_HEIGHT } from './constants.ts';
 import { startBoost, stopBoost } from './boost.ts';
 import { TEXT } from './text.ts';
@@ -30,7 +30,7 @@ function run(args: readonly string[]): void {
   requireLevel();
   const character = player() as MovingCharacter;
   if (isDown(character)) throw new Error(TEXT.down);
-  if (sweep.active) throw new Error(TEXT.sweepActive);
+  if (isAimHeldByAnother(character)) throw new Error(TEXT.aimHeld);
   const started = startBoost(character, height);
   if (started.kind === 'busy') {
     print(TEXT.busy, COLOR.warn);
