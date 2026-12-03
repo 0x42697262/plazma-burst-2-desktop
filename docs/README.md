@@ -36,6 +36,7 @@
 - [login.md](features/login.md): `login`
 - [diagnostics.md](features/diagnostics.md): `diagnostics`, crash and error reports
 - [map-cache.md](features/map-cache.md): `map_cache`, local maps and the map cache
+- [mods.md](features/mods.md): `mods`, the `mods/` folder: your skins, guns, decorations, sounds, sky, images, menu pictures and fonts
 - [map-editor.md](features/map-editor.md): `map_editor`, the in-game map editor
 - [netlog.md](features/netlog.md): `netlog`, the network recorder
 - [movelog.md](features/movelog.md): `movelog`, the movement recorder

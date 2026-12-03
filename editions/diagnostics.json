@@ -12,6 +12,7 @@
     "game_setup",
     "dev_console",
     "console_core"
+    "mods"
   ],
   "diagnostics": {
     "hidden": true

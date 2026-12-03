@@ -15,6 +15,7 @@
     "binds",
     "settings_guard",
     "player_info.chars"
+    "mods"
   ],
   "defaults": {
     "servers": [

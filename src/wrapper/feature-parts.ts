@@ -15,6 +15,7 @@ export type WrapperParts = Readonly<Partial<{
   fingerprintWrapper: FeatureFactory;
   networkSaveWrapper: FeatureFactory;
   screenshotWrapper: FeatureFactory;
+  modsWrapper: FeatureFactory;
   settingsGuardWrapper: FeatureFactory;
   createMapCacheWrapper: typeof createMapCacheWrapper;
   createHooksWrapper: typeof createHooksWrapper;
