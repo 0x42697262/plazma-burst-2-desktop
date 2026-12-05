@@ -6,19 +6,20 @@ import { TEXT } from '../text.ts';
 import { HookClash, apply, validate, type Names, type Patch, type Target } from '../domain/patching.ts';
 import { createSandboxContext, dryRun, type HookOptions } from '../adapters/sandbox.ts';
 import { readScriptSources } from '../adapters/scripts.ts';
+import { readImageSize, type ImageSize } from '../adapters/image-size.ts';
 
 export type Hook = { name: string; file: string; status: HookStatus; error: string; options: HookOptions; targets: Target[]; patches: Patch[]; code: string };
-export type Plan = { hooks: Hook[]; files: Map<string, string>; scripts: string[]; targets: Record<string, number>; loaded: Hook[]; names: Names };
+export type Plan = { hooks: Hook[]; files: Map<string, string>; scripts: string[]; imageSizes: Record<string, ImageSize | null>; targets: Record<string, number>; loaded: Hook[]; names: Names };
 
 export const isHookFile = (file: string): boolean => file.endsWith(HOOK_EXTENSION) && !file.endsWith(EXAMPLE_SUFFIX) && !SKIPPED_PREFIX.test(file);
 const hookNameOf = (file: string): string => file.slice(0, -HOOK_EXTENSION.length);
 
-function readHook(hooksDir: string, entry: string, names: Names, originals: ReadonlyMap<string, string>, context: vm.Context, scripts: readonly string[]): Hook {
+function readHook(hooksDir: string, entry: string, names: Names, originals: ReadonlyMap<string, string>, context: vm.Context, imageSize: (file: string) => ImageSize | null): Hook {
   const file = path.join(hooksDir, entry);
   const hook: Hook = { name: hookNameOf(entry), file, status: STATUS.loaded, error: '', options: { enabled: true, multiplayer: true, description: '' }, targets: [], patches: [], code: '' };
   try {
     hook.code = fs.readFileSync(file, TEXT_ENCODING);
-    Object.assign(hook, dryRun(file, hook.code, names, context, scripts));
+    Object.assign(hook, dryRun(file, hook.code, names, context, originals, imageSize));
     if (!hook.options.enabled) {
       hook.status = STATUS.disabled;
       return hook;
@@ -32,7 +33,7 @@ function readHook(hooksDir: string, entry: string, names: Names, originals: Read
 }
 
 export function buildPlan({ gameDir, hooksDir, names = {} }: { gameDir: string; hooksDir: string; names?: Names }): Plan {
-  const plan: Plan = { hooks: [], files: new Map(), scripts: [], targets: {}, loaded: [], names };
+  const plan: Plan = { hooks: [], files: new Map(), scripts: [], imageSizes: {}, targets: {}, loaded: [], names };
   let entries: string[];
   try {
     entries = fs.readdirSync(hooksDir).filter(isHookFile).sort();
@@ -44,7 +45,11 @@ export function buildPlan({ gameDir, hooksDir, names = {} }: { gameDir: string; 
   const originals = readScriptSources(gameDir, html);
   plan.scripts = [...originals.keys()];
   const context = createSandboxContext();
-  plan.hooks = entries.map((entry) => readHook(hooksDir, entry, names, originals, context, plan.scripts));
+  const imageSize = (file: string): ImageSize | null => {
+    if (!Object.hasOwn(plan.imageSizes, file)) Object.defineProperty(plan.imageSizes, file, { value: readImageSize(gameDir, file), enumerable: true });
+    return plan.imageSizes[file] ?? null;
+  };
+  plan.hooks = entries.map((entry) => readHook(hooksDir, entry, names, originals, context, imageSize));
   for (;;) {
     const ready = plan.hooks.filter((hook) => hook.status === STATUS.loaded);
     try {

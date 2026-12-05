@@ -41,6 +41,6 @@ function unbind(args: Args): void {
 }
 
 export const bindCommands = Object.freeze([
-  { parent: COMMAND.name, name: BIND_COMMAND.bind, usage: TEXT.bind.usage, desc: TEXT.bind.desc, keyArg: BIND_KEY_ARGUMENT, help: { about: TEXT.bind.about, examples: TEXT.bind.examples, see: TEXT.bind.see }, run: bind },
+  { parent: COMMAND.name, name: BIND_COMMAND.bind, usage: TEXT.bind.usage, desc: TEXT.bind.desc, keyArg: BIND_KEY_ARGUMENT, commandArg: BIND_KEY_ARGUMENT + 1, help: { about: TEXT.bind.about, examples: TEXT.bind.examples, see: TEXT.bind.see }, run: bind },
   { parent: COMMAND.name, name: BIND_COMMAND.unbind, usage: TEXT.unbind.usage, desc: TEXT.unbind.desc, keyArg: BIND_KEY_ARGUMENT, help: { see: TEXT.unbind.see }, run: unbind },
 ]);

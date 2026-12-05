@@ -43,7 +43,7 @@ var delay = 1000/60;
 
 const flushPromises = () => new Promise((resolve) => setImmediate(resolve));
 
-function setup(hookFiles: Record<string, string>, gameJs = GAME_JS) {
+function setup(hookFiles: Record<string, string>, gameJs = GAME_JS, assets: Record<string, Buffer> = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pb2-hooks-'));
   const gameDir = path.join(dir, 'game');
   const hooksDir = path.join(dir, 'hooks');
@@ -51,6 +51,7 @@ function setup(hookFiles: Record<string, string>, gameJs = GAME_JS) {
   fs.mkdirSync(hooksDir);
   fs.writeFileSync(path.join(gameDir, 'index.html'), '<html><body><script src="scripts/game.js"></script></body></html>');
   fs.writeFileSync(path.join(gameDir, 'scripts', 'game.js'), gameJs);
+  for (const [name, bytes] of Object.entries(assets)) fs.writeFileSync(path.join(gameDir, name), bytes);
   for (const [name, code] of Object.entries(hookFiles)) fs.writeFileSync(path.join(hooksDir, name), code);
   const plan = buildPlan({ gameDir, hooksDir, names: NAMES });
   const cleanup = () => fs.rmSync(dir, { recursive: true, force: true });
@@ -119,6 +120,31 @@ for (const build of Object.keys(RUNTIME_BUILDS)) describe(`${build} hooks runtim
       page.run('$еАT1ее("x")');
       await flushPromises();
       assert.deepEqual(page.sent, [{ hook: 'list', msg: ['scripts/game.js'] }]);
+      assert.deepEqual(page.errors, []);
+    } finally { setupResult.cleanup(); }
+  });
+
+  test('Script.imageSize shares current stock dimensions in dry run and page without exposing file contents', async () => {
+    const header = Buffer.alloc(24);
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]).copy(header);
+    header.writeUInt32BE(128, 16);
+    header.writeUInt32BE(64, 20);
+    const setupResult = setup({
+      'stock.js': `
+        const size = Script.imageSize('stock.png');
+        if (size[0] !== 128 || size[1] !== 64) throw new Error('stock dimensions missing');
+        size[0] = 500;
+        Interceptor.attach(Game.levelStart, {
+          onEnter() { send([Script.imageSize('stock.png'), Script.imageSize('../outside.png')]); },
+        });`,
+    }, GAME_JS, { 'stock.png': header });
+    try {
+      assert.equal(setupResult.plan.hooks[0]?.status, 'loaded');
+      assert.deepEqual(setupResult.plan.imageSizes['stock.png'], [128, 64]);
+      const page = play(setupResult.plan);
+      page.run('$еАT1ее("x")');
+      await flushPromises();
+      assert.deepEqual(page.sent, [{ hook: 'stock', msg: [[128, 64], null] }]);
       assert.deepEqual(page.errors, []);
     } finally { setupResult.cleanup(); }
   });

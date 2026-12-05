@@ -1,6 +1,6 @@
 import { print, type Segment } from '../ui/log.ts';
 import { COLOR } from '../core/keys.ts';
-import { SCHEMA, specOf, groupsOn, isKeyOn, resolveKey, parseValue, affectsGame, keyClientOnly, describeKey, showValue, type SettingKey, type SettingSpec } from '../state/schema.ts';
+import { SCHEMA, specOf, groupsOn, isKeyOn, resolveKey, parseValue, affectsGame, keyClientOnly, describeKey, showValue, keysOn, settingChoices, type SettingKey, type SettingSpec } from '../state/schema.ts';
 import { settings } from '../state/store.ts';
 import { levelWasActive } from '../overrides/frame.ts';
 import { gameMaxHp } from '../overrides/max-hp.ts';
@@ -130,6 +130,7 @@ export const settingsCommands: readonly CommandDefinition[] = [
       examples: TEXT.list.examples,
       see: TEXT.list.see,
     },
+    complete: (argument) => argument === 0 ? listGroups() : [],
     run: (args) => { listKeys(args[0]); },
   },
   {
@@ -143,6 +144,7 @@ export const settingsCommands: readonly CommandDefinition[] = [
       return reason && key ? [key, reason] : undefined;
     },
     help: { about: TEXT.set.about, args: TEXT.set.args, examples: TEXT.set.examples, notes: TEXT.set.notes, see: TEXT.set.see },
+    complete: (argument, preceding) => argument === 0 ? keysOn() : argument === 1 ? settingChoices(preceding[0]) : [],
     run: (args) => {
       const key = requireKey(args[0]);
       if (args[1] === undefined) throw new Error(TEXT.setUsage(key));
@@ -154,6 +156,7 @@ export const settingsCommands: readonly CommandDefinition[] = [
     usage: TEXT.get.usage,
     desc: TEXT.get.desc,
     help: { args: TEXT.get.args, examples: TEXT.get.examples, see: TEXT.get.see },
+    complete: (argument) => argument === 0 ? keysOn() : [],
     run: (args) => {
       const key = requireKey(args[0]);
       print(TEXT.keyValueTagged(key, shown(key), sourceTag(key)));
@@ -165,6 +168,7 @@ export const settingsCommands: readonly CommandDefinition[] = [
     usage: TEXT.unset.usage,
     desc: TEXT.unset.desc,
     help: { about: TEXT.unset.about, examples: TEXT.unset.examples, see: TEXT.unset.see },
+    complete: (argument) => argument === 0 ? keysOn() : [],
     run: (args) => { unsetKey(requireKey(args[0])); },
   },
   {

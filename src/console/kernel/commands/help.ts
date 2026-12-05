@@ -154,6 +154,11 @@ export const helpCommand: CommandDefinition = {
   desc: TEXT.description,
   handlesHelp: true,
   help: { about: TEXT.about, examples: TEXT.helpExamples },
+  complete: (argument, preceding) => {
+    if (argument === 0) return [...helpEntries().filter(entry => entry.id.split(WHITESPACE).length === 1).map(entry => entry.id), ...keysOn()];
+    if (argument === 1) return findCommand(preceding[0])?.subcommands.map(subcommand => subcommand.name) ?? [];
+    return [];
+  },
   run: (_args, { rest }) => {
     if (rest) printTopicHelp(rest);
     else printOverview();

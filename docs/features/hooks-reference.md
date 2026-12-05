@@ -225,7 +225,7 @@ Script.patch(file, find, replace, { count })
 
 | Argument | Meaning |
 |---|---|
-| `file` | A current game script from `Script.files()`, e.g. `'scripts/frame2.js'` |
+| `file` | A current game script from `Script.files()`, e.g. `'scripts/frame2.js'`, or `{ contains: ['stable source marker', ...] }` identifying exactly one script |
 | `find` | A string (exact text) or a RegExp. Must not be empty |
 | `replace` | A string, used as is, or a function `(match, ...groups) => string` |
 | `count` | Optional. Default `1`. A whole number (exact match count), or `'all'` (at least one) |
@@ -236,6 +236,14 @@ fragments and leading `./` removed. This includes the manifest-loaded scripts in
 Sad Burst clients, and the scripts each one imports: `./` and `../` paths from the importing
 script's folder, and bare paths such as Vite's `"assets/chunk.js"` from the game folder.
 An outdated hashed filename is not silently redirected.
+
+For a source selector, every nonempty literal marker must occur in the same
+discovered script. If zero or multiple scripts qualify, the hook is rejected.
+The selector is resolved against the original files, and the usual exact patch
+match counts still apply. `Script.imageSize(relativePath)` reads the dimensions
+of a local stock PNG or JPEG without reading the replacement in `mods/`. It
+returns a copy of `[width, height]` or `null`. Sizes requested while planning
+are also available to the page runtime.
 
 - **Names:** `⟨name⟩` (U+27E8 and U+27E9) in `find`, `replace` or a RegExp's source becomes
   the obfuscated name from `names.js`. In a RegExp it is escaped. An unknown name is an error.

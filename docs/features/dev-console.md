@@ -7,6 +7,25 @@
   (`list`, `set`, `get`, `unset`, `reset`), `;` chains, `more`/`page`, `clear`, `close`,
   `features`, the panel, the settings store and the game adapter.
 
+## Autocomplete
+
+As you type, the input shows the current completion as a grey suffix, with up to
+two more candidates above the input. Arrow Up selects the next candidate (past
+the last, it returns to the first); Arrow Down selects the previous one. Tab
+inserts the selected completion without running it. Click the input to reset the
+selection, or click a candidate to select it. With no suggestions, Up and Down
+still navigate command history. Completion uses the enabled command registry,
+subcommands, settings, and command options (e.g. `fly sword -`).
+Setting values and command arguments are completed in context: `god o` offers
+`on` and `off`, and `fps 3` offers `30`. After an FPS, physics or logic choice
+is entered, only the remaining categories are offered.
+For `wire`, message names and named arguments come from the wire message
+definitions. For example, `wire hit_player vic` inserts `victim=` without a
+space, then offers target selectors. Already assigned fields are not offered
+again. Arbitrary numbers and text can still be typed directly. The same
+completion works for commands inside quoted and unquoted binds (including
+profile binds and profile onload commands).
+
 ## How it works
 - The console is `dist/page/console.js`, which the wrapper serves as
   `__dev/page/console.js` and adds to the game's index.html after the game's own scripts,

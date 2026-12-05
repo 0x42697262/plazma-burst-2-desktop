@@ -11,12 +11,21 @@ function readManifestScripts(gameDir: string): string[] {
   }
 }
 
-function localScript(root: string, relative: string): string | null {
+export function localFile(root: string, relative: string): string | null {
   try {
     const file = fs.realpathSync(path.resolve(root, relative));
     const inside = path.relative(root, file);
     if (!inside || path.isAbsolute(inside) || inside.split(path.sep)[0] === PARENT_FOLDER) return null;
-    return fs.readFileSync(file, TEXT_ENCODING);
+    return file;
+  } catch {
+    return null;
+  }
+}
+
+function localScript(root: string, relative: string): string | null {
+  try {
+    const file = localFile(root, relative);
+    return file ? fs.readFileSync(file, TEXT_ENCODING) : null;
   } catch {
     return null;
   }

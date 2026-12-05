@@ -2,7 +2,7 @@ import path from 'node:path';
 import { ABSOLUTE_SCRIPT_PATH, BARE_SCRIPT_REFERENCE, HOOK_EXTENSION, MODULE_SCRIPT_REFERENCE, SCRIPT_SOURCE, SCRIPT_URL_SUFFIX, UNSAFE_SCRIPT_PATH } from '../keys.ts';
 import { SCRIPT_CONTROL_CODE_MAX } from '../constants.ts';
 
-export function scriptPath(reference: string): string | null {
+export function localPath(reference: string): string | null {
   const raw = reference.trim().split(SCRIPT_URL_SUFFIX, 1)[0] ?? '';
   let decoded: string;
   try {
@@ -12,8 +12,13 @@ export function scriptPath(reference: string): string | null {
   }
   if (!decoded || ABSOLUTE_SCRIPT_PATH.test(decoded) || UNSAFE_SCRIPT_PATH.test(decoded) || Array.from(decoded).some((char) => char.charCodeAt(0) <= SCRIPT_CONTROL_CODE_MAX)) return null;
   const relative = path.posix.normalize(decoded);
-  if (ABSOLUTE_SCRIPT_PATH.test(relative) || UNSAFE_SCRIPT_PATH.test(relative) || !relative.endsWith(HOOK_EXTENSION)) return null;
+  if (ABSOLUTE_SCRIPT_PATH.test(relative) || UNSAFE_SCRIPT_PATH.test(relative)) return null;
   return relative;
+}
+
+export function scriptPath(reference: string): string | null {
+  const relative = localPath(reference);
+  return relative?.endsWith(HOOK_EXTENSION) ? relative : null;
 }
 
 const pathsOf = (references: readonly unknown[]): string[] => [...new Set(references.flatMap((reference) => {
