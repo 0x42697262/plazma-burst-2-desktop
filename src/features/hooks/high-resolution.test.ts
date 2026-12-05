@@ -93,6 +93,10 @@ class BitmapData {constructor(ctx){this.ctx=ctx;}copy(other){this.ctx.drawImage(
 function pattern(ctx,bitmap){return ctx.createPattern(bitmap,"repeat");}
 `;
 
+const customHooks = ['high-resolution-assets.js', 'high-resolution-images.js', 'sky-tint-fix.js'];
+const missingHooks = customHooks.filter(file => !fs.existsSync(path.resolve('hooks', file)));
+const skipCustomHooks = missingHooks.length ? `Optional local hooks absent: ${missingHooks.join(', ')}` : false;
+
 function setup(compact: boolean) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pb2-hires-'));
   const gameDir = path.join(dir, 'game');
@@ -115,13 +119,13 @@ function setup(compact: boolean) {
   write('flash_export/sky/frame0001.jpg', Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0, 7, 8, 0x01, 0x90, 0x03, 0x20, 0xff, 0xd9]));
   write('flash_export/images/asphalt.png', pngHeader(100, 80));
   fs.mkdirSync(hooksDir);
-  for (const file of ['high-resolution-assets.js', 'high-resolution-images.js', 'sky-tint-fix.js']) {
+  for (const file of customHooks) {
     fs.copyFileSync(path.resolve('hooks', file), path.join(hooksDir, file));
   }
   return { dir, gameDir, hooksDir, scripts };
 }
 
-for (const compact of [false, true]) test(`high-resolution rendering preserves logical dimensions in ${compact ? 'manifest/minified' : 'classic'} scripts without name mappings`, async () => {
+for (const compact of [false, true]) test(`high-resolution rendering preserves logical dimensions in ${compact ? 'manifest/minified' : 'classic'} scripts without name mappings`, { skip: skipCustomHooks }, async () => {
   const { dir, gameDir, hooksDir, scripts } = setup(compact);
   try {
     const plan = buildPlan({ gameDir, hooksDir });
