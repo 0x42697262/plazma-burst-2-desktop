@@ -136,7 +136,8 @@ Script.patch('scripts/frame2.js', 'x', 'y', { count: 'all' }); // every match, a
 
 - The first argument is a script within the active client's game folder. The wrapper
   discovers local scripts from `index.html`, Sad Burst's `gamelogic/scripts-manifest.json`
-  (including language scripts), and referenced local JS modules. Version query strings,
+  (including language scripts), and referenced local JS modules (`./`, `../`, or a bare
+  `assets/…` path from the game folder). Version query strings,
   fragments and leading `./` do not change the script's path.
 - `Script.files()` returns a copy of the current build's discovered script paths, both
   in the dry run and in the page. Sad Burst's hashed filenames can change between

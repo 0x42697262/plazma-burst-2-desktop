@@ -17,7 +17,7 @@ Tests are in `src/features/hooks/hooks.test.ts`. Feature flag `hooks`.
 5. [How a hooked call runs](#5-how-a-hooked-call-runs)
 6. [Targets](#6-targets)
 7. [Game](#7-game)
-8. [Script.patch](#8-scriptpatch)
+8. [Script.patch and Script.files](#8-scriptpatch-and-scriptfiles)
 9. [send](#9-send)
 10. [module.exports options](#10-moduleexports-options)
 11. [Multiplayer](#11-multiplayer)
@@ -217,7 +217,7 @@ loader cannot see: ones created later from text (gun scripts), or assigned to ob
 `eval` in global scope). Writing a value the anti-cheat guards in an online match
 (`docs/research/anticheat.md` §3.3) gets reported, the same as any other change.
 
-## 8. Script.patch
+## 8. Script.patch and Script.files
 
 ```js
 Script.patch(file, find, replace, { count })
@@ -233,7 +233,9 @@ Script.patch(file, find, replace, { count })
 `Script.files()` returns the current build's discovered paths in both the dry run and
 the page. The paths are relative to the active game folder, with version query strings,
 fragments and leading `./` removed. This includes the manifest-loaded scripts in both
-Sad Burst clients; an outdated hashed filename is not silently redirected.
+Sad Burst clients, and the scripts each one imports: `./` and `../` paths from the importing
+script's folder, and bare paths such as Vite's `"assets/chunk.js"` from the game folder.
+An outdated hashed filename is not silently redirected.
 
 - **Names:** `⟨name⟩` (U+27E8 and U+27E9) in `find`, `replace` or a RegExp's source becomes
   the obfuscated name from `names.js`. In a RegExp it is escaped. An unknown name is an error.

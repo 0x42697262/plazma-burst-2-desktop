@@ -39,6 +39,12 @@ test('module references resolve relative to their owning script', () => {
   }
 });
 
+test('a bare script path in a bundle, as Vite lists its chunks, resolves from the game folder, not the owning script', () => {
+  assert.deepEqual(listModuleScripts('__vite__mapDeps(["assets/chunk-a1.js","assets/style.css","https://example.invalid/x.js"]);', 'assets/index.js'),
+    ['assets/chunk-a1.js']);
+  assert.deepEqual(listModuleScripts('const name = "game.js"; const other = "dir/../../outside.js";', 'assets/index.js'), []);
+});
+
 test('plans and serves patches to current manifest and module scripts without changing originals', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pb2-hook-scripts-'));
   const gameDir = path.join(dir, 'game');

@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { ABSOLUTE_SCRIPT_PATH, HOOK_EXTENSION, MODULE_SCRIPT_REFERENCE, SCRIPT_SOURCE, SCRIPT_URL_SUFFIX, UNSAFE_SCRIPT_PATH } from '../keys.ts';
+import { ABSOLUTE_SCRIPT_PATH, BARE_SCRIPT_REFERENCE, HOOK_EXTENSION, MODULE_SCRIPT_REFERENCE, SCRIPT_SOURCE, SCRIPT_URL_SUFFIX, UNSAFE_SCRIPT_PATH } from '../keys.ts';
 import { SCRIPT_CONTROL_CODE_MAX } from '../constants.ts';
 
 export function scriptPath(reference: string): string | null {
@@ -41,6 +41,7 @@ export function listManifestScripts(rawManifest: string): string[] {
 
 export function listModuleScripts(source: string, owner: string): string[] {
   const folder = path.posix.dirname(owner);
-  const references = [...source.matchAll(MODULE_SCRIPT_REFERENCE)].map((match) => path.posix.join(folder, match[1] ?? ''));
-  return pathsOf(references);
+  const relativeToOwner = [...source.matchAll(MODULE_SCRIPT_REFERENCE)].map((match) => path.posix.join(folder, match[1] ?? ''));
+  const relativeToGame = [...source.matchAll(BARE_SCRIPT_REFERENCE)].map((match) => match[1] ?? '');
+  return pathsOf([...relativeToOwner, ...relativeToGame]);
 }
