@@ -46,7 +46,8 @@ export const BESIDE_EXE_ROOT_MODULE = [
   `const exeFolder = process.env.${PORTABLE_DIRECTORY_VARIABLE} ?? path.dirname(appImage ?? process.execPath);`,
   'export const USER_ROOT = app.isPackaged ? exeFolder : APP_ROOT;',
 ].join('\n');
-export const FOLDER_NAME_PATTERN = /^(?!\.{1,2}$)[A-Za-z0-9._-]+$/;
+export const WINDOWS_RESERVED_NAMES = Object.freeze(['con', 'prn', 'aux', 'nul', 'com[1-9]', 'lpt[1-9]']);
+export const FOLDER_NAME_PATTERN = new RegExp(`^(?!\\.{1,2}$)(?!(?:${WINDOWS_RESERVED_NAMES.join('|')})(?:\\.|$))(?!.*\\.$)[A-Za-z0-9._-]+$`, 'i');
 export const WRAPPER_ENTRY = 'src/wrapper/main.ts';
 export const BYTECODE_LOADER_ENTRY = 'src/wrapper/bytecode-main.ts';
 export const WRAPPER_BUNDLE_FILE = 'main.cjs';

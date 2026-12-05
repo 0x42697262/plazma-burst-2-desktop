@@ -149,9 +149,11 @@ test('an edition keeps its files beside the exe only when its file says so, and 
     assert.deepEqual(built.problems, []);
     assert.equal(built.edition.userFolder, 'beside-exe');
     assert.deepEqual(built.edition.createFolders, ['hooks', 'game.sadburst']);
+    write({ createFolders: ['console', 'conf', 'com10', 'nuls'] });
+    assert.deepEqual(readEdition('mine', folder).edition.createFolders, ['console', 'conf', 'com10', 'nuls'], 'only the exact reserved names are refused');
     write({ userFolder: 'next-door' });
     assert.throws(() => readEdition('mine', folder), /userFolder/);
-    for (const unsafe of ['../outside', 'a/b', '..', '.', '']) {
+    for (const unsafe of ['../outside', 'a/b', '..', '.', '', 'CON', 'nul', 'Aux.txt', 'com1', 'LPT9', 'data.', 'data ']) {
       write({ createFolders: [unsafe] });
       assert.throws(() => readEdition('mine', folder), /createFolders/, JSON.stringify(unsafe));
     }
