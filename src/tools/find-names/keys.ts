@@ -1,8 +1,10 @@
 export const ID_CHARS = '0-9A-Za-z_\\u0400-\\u04FF';
 export const IGNORED_KEY = '_';
 export const CAPTURE_KEY = 'ID';
+export const PROPERTY_CAPTURE_KEY = 'PROP';
 export const PLACEHOLDER = /⟨([A-Za-z0-9_]+)⟩/g;
 export const CAPTURE_PATTERN = `(\\$[${ID_CHARS}]+)`;
+export const PROPERTY_CAPTURE_PATTERN = `([$${ID_CHARS}]+)`;
 export const ANY_NAME_PATTERN = `\\$[${ID_CHARS}]+`;
 export const STRING_VARIABLE = new RegExp(`(^|[^.${ID_CHARS}$])(\\$[${ID_CHARS}]+)`, 'g');
 export const SPECIAL_CHARACTERS = /[.*+?^${}()|[\]\\]/g;
@@ -29,3 +31,4 @@ export const TRUE_WORD = 'true';
 export const FALSE_WORD = 'false';
 export const SCRIPT_SEPARATOR = '\n;\n';
 export const wholeNamePattern = (escapedName: string): RegExp => new RegExp(`(^|[^${ID_CHARS}$])${escapedName}(?![${ID_CHARS}$])`);
+export const KEY_ACTION = Object.freeze({ fall: 'FALL', jump: 'JUMP', left: 'MOVE_LEFT', right: 'MOVE_RIGHT', crouch: 'CROUCH' });

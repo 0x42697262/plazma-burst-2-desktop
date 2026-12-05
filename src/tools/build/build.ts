@@ -110,7 +110,7 @@ export async function buildLauncher(outDir: string = LAUNCHER_DIST_DIR): Promise
 
 export const wrapperBuildOptions = (outfile: string = path.join(WRAPPER_BUNDLE_DIR, WRAPPER_BUNDLE_FILE), edition: Edition = EDITION, defaults?: EditionDefaults): esbuild.BuildOptions => ({
   ...shared,
-  plugins: [editionPlugin(edition, defaults), packagedRootPlugin()],
+  plugins: [editionPlugin(edition, defaults), packagedRootPlugin(edition)],
   entryPoints: [path.join(REPO_ROOT, WRAPPER_ENTRY)],
   outfile,
   format: 'cjs',

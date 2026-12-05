@@ -14,7 +14,9 @@
     "teleport",
     "binds",
     "settings_guard",
-    "player_info.chars"
+    "player_info.chars",
+    "mods",
+    "login"
   ],
   "defaults": {
     "servers": [

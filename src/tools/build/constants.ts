@@ -34,6 +34,20 @@ export const PACKAGED_ROOT_MODULE = [
   "export const APP_ROOT = path.join(__dirname, '..', '..');",
   'export const USER_ROOT = app.isPackaged ? app.getPath(\'userData\') : APP_ROOT;',
 ].join('\n');
+export const PORTABLE_DIRECTORY_VARIABLE = 'PORTABLE_EXECUTABLE_DIR';
+export const APPIMAGE_VARIABLE = 'APPIMAGE';
+export const APPDIR_VARIABLE = 'APPDIR';
+export const BESIDE_EXE_ROOT_MODULE = [
+  "import path from 'node:path';",
+  "import { app } from 'electron';",
+  "export const APP_ROOT = path.join(__dirname, '..', '..');",
+  `const appDir = process.env.${APPDIR_VARIABLE};`,
+  `const appImage = appDir && process.execPath.startsWith(appDir) ? process.env.${APPIMAGE_VARIABLE} : undefined;`,
+  `const exeFolder = process.env.${PORTABLE_DIRECTORY_VARIABLE} ?? path.dirname(appImage ?? process.execPath);`,
+  'export const USER_ROOT = app.isPackaged ? exeFolder : APP_ROOT;',
+].join('\n');
+export const WINDOWS_RESERVED_NAMES = Object.freeze(['con', 'prn', 'aux', 'nul', 'com[1-9]', 'lpt[1-9]']);
+export const FOLDER_NAME_PATTERN = new RegExp(`^(?!\\.{1,2}$)(?!(?:${WINDOWS_RESERVED_NAMES.join('|')})(?:\\.|$))(?!.*\\.$)[A-Za-z0-9._-]+$`, 'i');
 export const WRAPPER_ENTRY = 'src/wrapper/main.ts';
 export const BYTECODE_LOADER_ENTRY = 'src/wrapper/bytecode-main.ts';
 export const WRAPPER_BUNDLE_FILE = 'main.cjs';

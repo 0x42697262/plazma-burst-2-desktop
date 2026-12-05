@@ -137,6 +137,68 @@ test('an edition keeps DevTools in its release only when its file says "devtools
   }
 });
 
+test('an edition keeps its files beside the exe only when its file says so, and lists the folders it creates there', () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'pb2-editions-'));
+  const write = (extra: Record<string, unknown>) => fs.writeFileSync(path.join(folder, 'mine.json'), JSON.stringify({ name: 'mine', title: 'Mine', appId: 'a.b', features: ['user_folders'], ...extra }));
+  try {
+    write({});
+    assert.equal(readEdition('mine', folder).edition.userFolder, undefined);
+    assert.equal(readEdition('mine', folder).edition.createFolders, undefined);
+    write({ userFolder: 'beside-exe', createFolders: ['hooks', 'game.sadburst'] });
+    const built = readEdition('mine', folder);
+    assert.deepEqual(built.problems, []);
+    assert.equal(built.edition.userFolder, 'beside-exe');
+    assert.deepEqual(built.edition.createFolders, ['hooks', 'game.sadburst']);
+    write({ createFolders: ['console', 'conf', 'com10', 'nuls'] });
+    assert.deepEqual(readEdition('mine', folder).edition.createFolders, ['console', 'conf', 'com10', 'nuls'], 'only the exact reserved names are refused');
+    write({ userFolder: 'next-door' });
+    assert.throws(() => readEdition('mine', folder), /userFolder/);
+    for (const unsafe of ['../outside', 'a/b', '..', '.', '', 'CON', 'nul', 'Aux.txt', 'com1', 'LPT9', 'data.', 'data ']) {
+      write({ createFolders: [unsafe] });
+      assert.throws(() => readEdition('mine', folder), /createFolders/, JSON.stringify(unsafe));
+    }
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test('a list of folders to create needs the user_folders feature', () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'pb2-editions-'));
+  try {
+    fs.writeFileSync(path.join(folder, 'mine.json'), JSON.stringify({ name: 'mine', title: 'Mine', appId: 'a.b', features: [], createFolders: ['mods'] }));
+    const built = readEdition('mine', folder);
+    assert.deepEqual(built.missing, ['user_folders']);
+    assert.deepEqual(built.problems, ['the "createFolders" list needs the feature: add "user_folders" to the edition']);
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test('the modder edition has hooks, mods and its six folders beside the exe, and only its main process roots there', async () => {
+  const modder = readEdition('modder');
+  assert.deepEqual(modder.problems, []);
+  assert.deepEqual(modder.missing, []);
+  for (const id of ['hooks', 'mods', 'user_folders', 'game_setup', 'server_list', 'client_sadburst', 'client_sadburst_erich5']) assert.ok(modder.edition.features?.includes(id as never), id);
+  assert.equal(modder.edition.userFolder, 'beside-exe');
+  assert.deepEqual(modder.edition.createFolders, ['hooks', 'mods', 'game', 'game.sadburst-erich5', 'game.sadburst', 'data']);
+  const mainOf = async (edition: Edition) => {
+    const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pb2-main-'));
+    try {
+      const { outputFiles } = await esbuild.build({ ...wrapperBuildOptions(path.join(outDir, 'main.cjs'), edition), write: false });
+      return outputFiles.find((file) => file.path.endsWith('main.cjs'))?.text ?? '';
+    } finally {
+      fs.rmSync(outDir, { recursive: true, force: true });
+    }
+  };
+  const beside = await mainOf(modder.edition);
+  assert.ok(beside.includes('PORTABLE_EXECUTABLE_DIR') && beside.includes('APPIMAGE'));
+  assert.ok(beside.includes('APPDIR'), 'an APPIMAGE inherited from another AppImage is not trusted');
+  assert.equal(beside.includes('userData'), false);
+  const perUser = await mainOf(readEdition('player').edition);
+  assert.ok(perUser.includes('userData'));
+  assert.equal(perUser.includes('PORTABLE_EXECUTABLE_DIR'), false);
+});
+
 test('every capability builds alone, without the code of its siblings', async () => {
   for (const capability of CAPABILITIES) {
     const { edition, problems } = oneOffEdition(withRequirements(CATALOG, [capability.id]));

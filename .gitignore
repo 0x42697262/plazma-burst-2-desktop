@@ -36,6 +36,10 @@ node_modules/
 /hooks/*
 !/hooks/*.example.js
 
+# Your mods (docs/features/mods.md). The folders are tracked, the files in them are not.
+/mods/*/*
+!/mods/*/.gitkeep
+
 # Build output ("npm run build").
 /dist/
 

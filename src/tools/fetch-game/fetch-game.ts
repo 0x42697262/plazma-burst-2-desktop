@@ -3,10 +3,11 @@ import path from 'node:path';
 import { BYTES_PER_MEGABYTE, FILE_PROGRESS_EVERY, JSON_INDENT, MEGABYTE_DECIMALS } from './constants.ts';
 import {
   ABSOLUTE_REFERENCE, CSS_REFERENCE, CURRENT_FOLDER, DOWNLOAD_SUFFIX, FLASH_EXPORT_FOLDER, FOLDER_MENTION, HTML_REFERENCE, INDEX_FILE, LATEST_PAGE, LINE_END,
-  LISTING_LINK, LISTING_TITLE, PARENT_FOLDER, PARENT_LINK, PREVIOUS_SUFFIX, QUERY_LINK, REQUIRED_FILES, ROOT_LINK, SITE, SLASH, SOUNDS_FOLDER, SOUNDS_LIST,
+  LISTING_LINK, LISTING_TITLE, PARENT_FOLDER, PARENT_LINK, QUERY_LINK, REQUIRED_FILES, ROOT_LINK, SITE, SLASH, SOUNDS_FOLDER, SOUNDS_LIST,
   SOUNDS_MANIFEST_ENTRY, TEXT_ENCODING, TEXT_EXTENSIONS, URL_MARK, VERSION_JSON, VERSION_LINK, versionBase, CSS_EXTENSION,
 } from './keys.ts';
 import { TEXT } from './text.ts';
+import { installFolder } from './install.ts';
 import { getListedFile, pool } from './download.ts';
 
 const megabytes = (bytes: number): string => (bytes / BYTES_PER_MEGABYTE).toFixed(MEGABYTE_DECIMALS);
@@ -125,13 +126,7 @@ export async function fetchOfficial({ version, out, jobs, say = toTerminal }: { 
     for (const problem of problems) say(TEXT.problem(problem));
   }
   fs.writeFileSync(path.join(staging, VERSION_JSON), JSON.stringify({ version, source: base, fetched: new Date().toISOString(), files: saved.size, bytes }, null, JSON_INDENT) + LINE_END);
-  const previous = out + PREVIOUS_SUFFIX;
-  if (fs.existsSync(out)) {
-    fs.rmSync(previous, { recursive: true, force: true });
-    fs.renameSync(out, previous);
-    say(TEXT.oldCopyMoved(path.basename(previous)));
-  }
-  fs.renameSync(staging, out);
+  installFolder({ staging, out, say });
   say(TEXT.done(saved.size, megabytes(bytes), out));
   return problems;
 }

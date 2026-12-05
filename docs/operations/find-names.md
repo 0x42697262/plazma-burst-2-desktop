@@ -6,9 +6,10 @@ The game's identifiers are random look-alike names (e.g. `$0Ме1А`, with Cyril
 
 ## Rules
 
-Each rule (`RULES` in `src/tools/find-names/constants.ts`): `keys` are the names captured by `⟨ID⟩` in order (`_` = ignore), `file` is a key of `FILES`, `re` is a regular expression source with these placeholders:
+Each rule (`RULES` in `src/tools/find-names/constants.ts`): `keys` are the names captured by `⟨ID⟩` or `⟨PROP⟩` in order (`_` = ignore), `file` is a key of `FILES`, `re` is a regular expression source with these placeholders:
 
 - `⟨ID⟩` captures an obfuscated name;
+- `⟨PROP⟩` captures a property name, whether readable or obfuscated;
 - `⟨_⟩` is any obfuscated name (not captured);
 - `⟨key⟩` is a name found by an earlier rule.
 
@@ -74,13 +75,16 @@ String constants are matched as literals: the game keeps them in `_strings.js` a
 - `mapVars`: Map variables: one object, variable name -> value, emptied when a map loads. Found at the "sync this variable to the server" action, which reads both the name and the value.
 ### Display settings (src/features/fps/)
 
-- `fpsChoice`, `lowPhysics`: The game saves its options in a table that names each one (`"framerate"`, `"lite_phys"`) next to the global that holds it, in backticks; the pattern reads the global from there.
+- `fpsChoice`, `lowPhysics`: The game saves its options in a table that names each one (`"framerate"`, `"lite_phys"`) next to the global that holds it, in backticks or double quotes; the pattern reads the global from there.
 - `applyFps`: The function the Esc menu's FPS buttons call after setting `fpsChoice`: it sets the stage frame rate to 20, 30 or 60.
 - `syncPointHistory`: Copies every physics point's position to its previous one: a loop over `ptCount` that copies `ptX` and `ptY`. Sad Burst's Esc menu calls it when the physics quality changes.
 
 ### Input, chat, multiplayer, map
 
 - `mapId`: The map being loaded or played: a campaign level ("c31a") or a custom map ID, set as the load starts, before the built-in levels table is looked up.
+- `charAimX`, `charAimY`, `mouseHeld`: The local character's aim is updated from the pointer relative to the game camera and divided by the discovered zoom. Immediately afterward the fire-input state is tested. The rule captures both character properties and the mouse flag in the formatted and minified game scripts.
+- `ragdollKey`, `keyLeft`, `keyRight`: The key-down handler assigns true for X, A/left arrow, and D/right arrow. The pattern handles an if statement, the minified short-circuit assignment, and Sad Burst 2's `PB2Action` form (`$pressed($,PB2Action.FALL)&&($key=!0)`; `MOVE_LEFT`, `MOVE_RIGHT`, `JUMP`, `CROUCH` the same).
+- The nine sweep names (`SWEEP_NAME_KEYS` in `src/shared/names/keys.ts`) must be discovered by pattern, including on Sad Burst. They are not borrowed from an older or official mapping merely because a symbol still exists. If one cannot be found, the flight command refuses to start. The launcher also regenerates older same-version name files missing any of these entries.
 ### Movement log (src/features/movelog/)
 
 - `charFiring`: The local player's fire flag, set from `mouseHeld` each frame (`frame2.js:33884-33896` in v1769098419); the state message sets the same flag on every other player's character (`flash.js:1538`).
@@ -88,6 +92,15 @@ String constants are matched as literals: the game keeps them in `_strings.js` a
 
 ### Level end
 
+
+### Sprite sheets (the high-resolution hooks)
+
+- `sheetPath, sheetRatio`: The start of one sprite sheet's loader: its path parameter, then the scale the game applies to the picture and to every frame rectangle.
+- `frameVar`: Drawing a frame: the frame of the current movie clip frame.
+- `sheetPart, frameSrcX, frameSrcY, frameWidth, frameHeight, frameRegX, frameRegY`: Where the loader turns a sheet's data into frames: the part they are added to, then the rectangle in the picture and the registration point of each.
+- `skyPart`: The sky loader's frames: the first of each is made with a zero rectangle.
+- `skyRatio`: The sky loader's scale, right before it makes one canvas per sky picture.
+- `colorCopy, colorSource`: The tinted copy of a picture: the canvas that is made, and the picture it is drawn from.
 
 ## Sad Burst 2
 
@@ -98,4 +111,4 @@ Sad Burst 2 is a fork of the official client: its obfuscated names are the offic
 
 So keep the official copy around (`npm run fetch-game`) for the second way. If Sad Burst 2 ever renames its identifiers, the second way finds nothing and says so.
 
-Names Sad Burst 2 does not have are left out of names.sadburst.js, so the console does not list them as missing: `authReport` and `authEndorse` are only for the own lobby server, which runs the official client's code (Sad Burst handles report, endorse, kick and ban in one handler); `lockedArrays` is a block-scoped `let` in its minified tools script and cannot be reached from outside (only the anti-cheat scan report's array names need it).
+Names Sad Burst 2 does not have are left out of names.sadburst.js, so the console does not list them as missing: `authReport` and `authEndorse` are only for the own lobby server, which runs the official client's code (Sad Burst handles report, endorse, kick and ban in one handler); `lockedArrays` is a block-scoped `let` in its minified tools script and cannot be reached from outside (only the anti-cheat scan report's array names need it); the sprite sheet names (`sheetPath` to `colorSource`) are only for the official client's high-resolution hooks, because Sad Burst 2 keeps that code minified in hash-named scripts.

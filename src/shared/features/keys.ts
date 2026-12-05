@@ -41,6 +41,8 @@ export const FEATURE = Object.freeze({
   wire: 'wire',
   movelog: 'movelog',
   weaponSwap: 'weapon_swap',
+  mods: 'mods',
+  userFolders: 'user_folders',
 });
 export type FeatureId = typeof FEATURE[keyof typeof FEATURE];
 

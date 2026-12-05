@@ -1,8 +1,11 @@
 import type { Edition } from '#shared/editions/types.ts';
+import { USER_FOLDER } from '#shared/editions/keys.ts';
 import {
-  DESKTOP_FILE_EXTENSION, FILE_NAME_JOIN, RELEASE_FUSES, LINUX_CATEGORY, LINUX_TARGETS, PLATFORM, STAGED_FILES, STAGED_MAIN, UNSAFE_FILE_CHARACTER, WINDOWS_TARGETS,
+  DESKTOP_FILE_EXTENSION, FILE_NAME_JOIN, RELEASE_FUSES, LINUX_CATEGORY, LINUX_TARGETS, PLATFORM, PORTABLE_WINDOWS_TARGETS, STAGED_FILES, STAGED_MAIN, UNSAFE_FILE_CHARACTER, WINDOWS_TARGETS,
   artifactName, type Platform,
 } from './keys.ts';
+
+export const windowsTargetsOf = (edition: Edition): readonly string[] => (edition.userFolder === USER_FOLDER.besideExe ? PORTABLE_WINDOWS_TARGETS : WINDOWS_TARGETS);
 
 export const fileNameOf = (title: string): string => title.replace(UNSAFE_FILE_CHARACTER, FILE_NAME_JOIN);
 
@@ -33,6 +36,6 @@ export function builderConfig({ edition, electronVersion, outDir, platforms }: {
     files: [...STAGED_FILES],
     artifactName: artifactName(fileNameOf(edition.title)),
     ...(platforms.includes(PLATFORM.linux) ? { linux: { target: [...LINUX_TARGETS], category: LINUX_CATEGORY, syncDesktopName: true } } : {}),
-    ...(platforms.includes(PLATFORM.windows) ? { win: { target: [...WINDOWS_TARGETS] } } : {}),
+    ...(platforms.includes(PLATFORM.windows) ? { win: { target: [...windowsTargetsOf(edition)] } } : {}),
   };
 }

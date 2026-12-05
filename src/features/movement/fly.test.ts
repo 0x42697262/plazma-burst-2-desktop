@@ -87,34 +87,35 @@ test('"fly sweep --on" overrides your aim x left and right of you every tick; th
   globals.mouseX = 300;
   globals.mouseY = 150;
   player.x = 100;
-  player.tarx = 333;
+  player[names.charAimX] = 333;
   game.run('fly_sweep_range 500');
   assert.ok(game.run('fly sweep --on').some((line) => line.startsWith('Sweeping 500')));
   const aims: number[] = [];
   for (let frame = 0; frame < 2; frame++) {
     game.frame();
-    player.tarx = 333;
-    aims.push(player.tarx);
+    player[names.charAimX] = 333;
+    aims.push(player[names.charAimX]);
   }
   assert.deepEqual(aims.sort((left, right) => left - right), [-400, 600], 'one tick each side of x=100, whatever the game wrote');
+  assert.deepEqual([player.tarx, player.tary], [400, -300], 'the old property names are decoys, not swept');
   player.x = 200;
-  assert.ok([-300, 700].includes(player.tarx), 'it follows you as you move within the tick');
+  assert.ok([-300, 700].includes(player[names.charAimX]), 'it follows you as you move within the tick');
   assert.deepEqual([globals.mouseX, globals.mouseY, globals.game.x], [300, 150, 25], 'mouse and camera untouched');
   globals[names.lowPhysics] = true;
   game.frame();
-  assert.equal(player.tarx, 333, 'low physics: the game\'s own aim is back');
+  assert.equal(player[names.charAimX], 333, 'low physics: the game\'s own aim is back');
   globals[names.lowPhysics] = false;
   game.frame();
   assert.ok(game.run('fly sweep --off').includes('Sweep stopped'));
-  assert.equal(player.tarx, 333, 'stopped: the game\'s own aim is back');
-  player.tarx = 12;
-  assert.equal(player.tarx, 12, 'and it is a plain value again');
+  assert.equal(player[names.charAimX], 333, 'stopped: the game\'s own aim is back');
+  player[names.charAimX] = 12;
+  assert.equal(player[names.charAimX], 12, 'and it is a plain value again');
   assert.ok(game.run('fly sweep --toggle').some((line) => line.startsWith('Sweeping')));
   game.frame();
   game.run('fly off');
   game.frame();
-  player.tarx = 13;
-  assert.equal(player.tarx, 13, 'another fly mode stops it');
+  player[names.charAimX] = 13;
+  assert.equal(player[names.charAimX], 13, 'another fly mode stops it');
   assert.match(errorsOf(game.run('fly free --on')).join('\n'), /usage: fly/);
   game.run('unset fly_sweep_range');
 });
@@ -135,8 +136,8 @@ test('"fly sweep" holds ragdoll (X) while sweeping; "fly sword" also holds the m
   assert.ok(game.run('get fly').includes('fly = sword'));
   game.frame();
   assert.deepEqual([globals[names.ragdollKey], globals[names.mouseHeld]], [true, true], 'sword: X and click held');
-  player.tarx = 0;
-  assert.notEqual(player.tarx, 0, 'sword sweeps too');
+  player[names.charAimX] = 0;
+  assert.notEqual(player[names.charAimX], 0, 'sword sweeps too');
   globals[names.mouseHeld] = false;
   game.frame();
   assert.equal(globals[names.mouseHeld], true, 'held again every tick, after the game lets go on a mouse up');
@@ -158,27 +159,27 @@ test('--inverse mirrors your aim height through you, so the cursor above you lif
   globals[names.lowPhysics] = false;
   player.x = 100;
   player.y = 50;
-  player.tary = -30;
+  player[names.charAimY] = -30;
   assert.ok(game.run('fly sweep --inverse').some((line) => /inverse/.test(line)));
   assert.ok(game.run('get fly_sweep_aim').includes('fly_sweep_aim = inverse'));
   game.run('fly sweep --on');
   game.frame();
-  player.tary = -30;
-  assert.equal(player.tary, 130, '80 above you reads 80 below');
+  player[names.charAimY] = -30;
+  assert.equal(player[names.charAimY], 130, '80 above you reads 80 below');
   player.y = 60;
-  assert.equal(player.tary, 150, 'mirrored through where you are now');
+  assert.equal(player[names.charAimY], 150, 'mirrored through where you are now');
   game.run('fly sweep --plain');
   assert.ok(game.run('get fly_sweep_aim').includes('fly_sweep_aim = plain'));
-  player.tary = -30;
-  assert.equal(player.tary, -30, 'plain: the cursor height as the game set it');
+  player[names.charAimY] = -30;
+  assert.equal(player[names.charAimY], -30, 'plain: the cursor height as the game set it');
   game.run('fly sweep --off');
   game.run('fly sword --inverse --on');
   game.frame();
-  player.tary = 0;
-  assert.equal(player.tary, 120, 'sword uses it too, set and started in one line');
+  player[names.charAimY] = 0;
+  assert.equal(player[names.charAimY], 120, 'sword uses it too, set and started in one line');
   game.run('fly sword --off');
-  player.tary = 5;
-  assert.equal(player.tary, 5, 'stopped: a plain value again');
+  player[names.charAimY] = 5;
+  assert.equal(player[names.charAimY], 5, 'stopped: a plain value again');
   assert.match(errorsOf(game.run('fly sweep --inverse --plain')).join('\n'), /usage: fly/);
   assert.match(errorsOf(game.run('fly sweep --on --off')).join('\n'), /usage: fly/);
   game.run('unset fly_sweep_aim');
@@ -193,30 +194,30 @@ test('--directional flies toward the cursor: the cursor above lifts you, and it 
   globals[names.keyRight] = false;
   player.x = 100;
   player.y = 50;
-  player.tarx = 400;
-  player.tary = -30;
+  player[names.charAimX] = 400;
+  player[names.charAimY] = -30;
   game.run('unset fly_sweep_aim');
   assert.ok(game.run('help fly_sweep_aim').some((line) => /"directional" \(the default\)/.test(line)), 'directional is the default');
   assert.ok(game.run('fly sweep --directional --on').some((line) => /directional/.test(line)));
   game.frame();
-  player.tarx = 400;
-  player.tary = -30;
-  assert.equal(player.tary, 130, 'the cursor above you lifts you');
+  player[names.charAimX] = 400;
+  player[names.charAimY] = -30;
+  assert.equal(player[names.charAimY], 130, 'the cursor above you lifts you');
   game.frame();
   assert.deepEqual([globals[names.keyLeft], globals[names.keyRight]], [false, true], 'cursor on your right: right held');
-  player.tarx = -300;
+  player[names.charAimX] = -300;
   game.frame();
   assert.deepEqual([globals[names.keyLeft], globals[names.keyRight]], [true, false], 'cursor on your left: left held');
-  player.tarx = 110;
+  player[names.charAimX] = 110;
   game.frame();
   assert.deepEqual([globals[names.keyLeft], globals[names.keyRight]], [false, false], 'cursor about straight above or below: neither');
-  player.tarx = 400;
+  player[names.charAimX] = 400;
   game.frame();
   game.run('fly sweep --off');
   assert.deepEqual([globals[names.keyLeft], globals[names.keyRight]], [false, false], 'stopped: let go');
   game.run('fly sweep --plain');
   game.run('fly sweep --on');
-  player.tarx = 400;
+  player[names.charAimX] = 400;
   game.frame();
   game.frame();
   assert.deepEqual([globals[names.keyLeft], globals[names.keyRight]], [false, false], 'plain: no keys held');
@@ -233,10 +234,10 @@ test('the sweep starts toward your cursor\'s side, so you face your cursor: whil
   globals[names.lowPhysics] = false;
   player.x = 100;
   for (const [cursorX, side] of [[400, 1], [-300, -1], [400, 1]] as const) {
-    player.tarx = cursorX;
+    player[names.charAimX] = cursorX;
     game.run('fly sword --on');
     game.frame();
-    assert.equal(Math.sign(player.tarx - player.x), side, `cursor at ${cursorX}: first aim on that side`);
+    assert.equal(Math.sign(player[names.charAimX] - player.x), side, `cursor at ${cursorX}: first aim on that side`);
     game.run('fly sword --off');
   }
 });
@@ -257,14 +258,14 @@ test('edge throttle: the farther your cursor toward the screen edge, the bigger 
     const aims: Array<[number, number]> = [];
     for (let frame = 0; frame < 3; frame++) {
       game.frame();
-      player.tarx = cursorX;
-      player.tary = cursorY;
-      aims.push([Math.round(player.tarx - player.x), Math.round(player.tary - player.y)]);
+      player[names.charAimX] = cursorX;
+      player[names.charAimY] = cursorY;
+      aims.push([Math.round(player[names.charAimX] - player.x), Math.round(player[names.charAimY] - player.y)]);
     }
     return aims.slice(1);
   };
-  player.tarx = 100;
-  player.tary = 50;
+  player[names.charAimX] = 100;
+  player[names.charAimY] = 50;
   game.run('fly sweep --on');
   for (const [offsetX, offsetY] of aimAfterFrames(100, 50)) {
     assert.equal(offsetX, 0, 'cursor on you: no swing, both aims the same way');
@@ -290,8 +291,8 @@ test('edge throttle: the farther your cursor toward the screen edge, the bigger 
   let rightHeld = 0;
   for (let frame = 0; frame < 95; frame++) {
     game.frame();
-    player.tarx = 100 + 400;
-    player.tary = 50 - 400;
+    player[names.charAimX] = 100 + 400;
+    player[names.charAimY] = 50 - 400;
     if (globals[names.keyRight] === true) rightHeld++;
   }
   assert.ok(Math.abs(rightHeld - 45) <= 2, `cursor half way to the right edge: right held about half the ticks (${rightHeld} of 95)`);
@@ -354,14 +355,14 @@ test('directional tilts the swing toward the cursor: it circles the point opposi
     const seen: Array<[number, number]> = [];
     for (let frame = 0; frame < 3; frame++) {
       game.frame();
-      player.tarx = cursorX;
-      player.tary = cursorY;
-      seen.push([player.tarx - player.x, player.tary - player.y]);
+      player[names.charAimX] = cursorX;
+      player[names.charAimY] = cursorY;
+      seen.push([player[names.charAimX] - player.x, player[names.charAimY] - player.y]);
     }
     return seen.slice(1);
   };
-  player.tarx = 500;
-  player.tary = 50;
+  player[names.charAimX] = 500;
+  player[names.charAimY] = 50;
   game.run('fly sweep --on');
   const halfAngle = (((0.5 - 0.05) / 0.95) * Math.PI) / 2;
   const right = aims(100 + 400, 50);
@@ -393,12 +394,12 @@ test('fly_sweep_shoot (off by default): while you hold the mouse button in fly s
     const seen: number[] = [];
     for (let frame = 0; frame < count; frame++) {
       game.frame();
-      player.tarx = 333;
-      seen.push(player.tarx);
+      player[names.charAimX] = 333;
+      seen.push(player[names.charAimX]);
     }
     return seen;
   };
-  player.tarx = 333;
+  player[names.charAimX] = 333;
   game.run('fly sweep --on');
   globals[names.mouseHeld] = true;
   assert.ok(!aims(4).includes(333), 'off by default: the sweep keeps the aim while you click');
@@ -428,14 +429,14 @@ test('fly_sweep_measure distance: the speed comes from how far the cursor is fro
     let offset = 0;
     for (let frame = 0; frame < 2; frame++) {
       game.frame();
-      player.tarx = 100;
-      player.tary = cursorY;
-      offset = Math.abs(Math.round(player.tarx - player.x));
+      player[names.charAimX] = 100;
+      player[names.charAimY] = cursorY;
+      offset = Math.abs(Math.round(player[names.charAimX] - player.x));
     }
     return offset;
   };
-  player.tarx = 100;
-  player.tary = 50;
+  player[names.charAimX] = 100;
+  player[names.charAimY] = 50;
   game.run('fly sweep --on');
   const halfAngle = (((0.5 - 0.05) / 0.95) * Math.PI) / 2;
   for (const zoom of [1, 0.25]) {
@@ -466,14 +467,14 @@ test('--up only goes up: the swing always circles the point below you, wherever 
     const seen: Array<[number, number]> = [];
     for (let frame = 0; frame < 3; frame++) {
       game.frame();
-      player.tarx = cursorX;
-      player.tary = cursorY;
-      seen.push([player.tarx - player.x, player.tary - player.y]);
+      player[names.charAimX] = cursorX;
+      player[names.charAimY] = cursorY;
+      seen.push([player[names.charAimX] - player.x, player[names.charAimY] - player.y]);
     }
     return seen.slice(1);
   };
-  player.tarx = 100;
-  player.tary = 50;
+  player[names.charAimX] = 100;
+  player[names.charAimY] = 50;
   game.run('fly sweep --on');
   for (const [cursorX, cursorY] of [[100, 50 + 400], [100 + 800, 50], [100 - 800, 50 + 400], [100, 50 - 400]]) {
     const seen = aims(cursorX as number, cursorY as number);
@@ -487,8 +488,8 @@ test('--up only goes up: the swing always circles the point below you, wherever 
   game.run('fly_sweep_throttle near');
   for (const cursorY of [50 - 120, 50 + 120]) {
     aims(100, cursorY);
-    player.tary = cursorY;
-    assert.equal(player.tary - player.y, 120, `near: the aim height is below you whether the cursor is above or below (${cursorY})`);
+    player[names.charAimY] = cursorY;
+    assert.equal(player[names.charAimY] - player.y, 120, `near: the aim height is below you whether the cursor is above or below (${cursorY})`);
   }
   game.run('fly sweep --off; unset fly_sweep_aim; unset fly_sweep_throttle; unset fly_sweep_curve; unset fly_sweep_range');
 });
@@ -498,4 +499,19 @@ test('"fly sweep --on" arms the sweep mode when another one was set', () => {
   game.run('fly sweep --on');
   assert.ok(game.run('get fly').includes('fly = sweep'));
   game.run('fly sweep --off');
+});
+
+test('a missing aim mapping refuses to start instead of holding input or inventing a field', () => {
+  const { globals, names } = game;
+  globals[names.ragdollKey] = false;
+  globals[names.mouseHeld] = false;
+  const oldAim = names.charAimX;
+  delete names.charAimX;
+  try {
+    assert.match(errorsOf(game.run('fly sword --on')).join('\n'), /charAimX/);
+    game.frame();
+    assert.deepEqual([globals[names.ragdollKey], globals[names.mouseHeld]], [false, false]);
+  } finally {
+    names.charAimX = oldAim;
+  }
 });

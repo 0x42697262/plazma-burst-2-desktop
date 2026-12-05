@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { CLIENTS, type GameClient } from '#kernel/config/clients.ts';
+import { SWEEP_NAME_KEYS } from '#shared/names/keys.ts';
 import { MANIFEST, type Manifest } from '../fetch-game/sadburst.ts';
 import { MAX_PASSES, RULES, type Rule } from './constants.ts';
 import { FALSE_WORD, IGNORED_KEY, LINE_END, MINIFIED_BOOLEAN, MINIFIED_TRUE, SCRIPT_SEPARATOR, TRUE_WORD, wholeNamePattern, NAMES_FILE_RUN, namesFileRunFor, NAMES_OBJECT_START, STRINGS_FILE, TEXT_ENCODING } from './keys.ts';
@@ -9,6 +10,7 @@ import { TEXT } from './text.ts';
 import { decode, escapeRe, expectedKeys, gameVersion, matchRule, render, findNames as findOfficialNames, stringsOf, type NameInfo } from './find-names.ts';
 
 export const NOT_IN_CLIENT = TEXT.notInClient;
+const patternOnlyNames = new Set<string>(SWEEP_NAME_KEYS);
 
 type NameSource = { label: string; names: Record<string, unknown> };
 export type SadburstNames = {
@@ -106,7 +108,7 @@ export function findNames(gameDir: string, sources: readonly NameSource[]): Sadb
 
   const expected = expectedKeys();
   for (const key of expected) {
-    if (found[key]) continue;
+    if (found[key] || patternOnlyNames.has(key)) continue;
     for (const source of sources) {
       const name = source.names[key];
       if (typeof name === 'string' && name && appears(name)) {
@@ -120,7 +122,7 @@ export function findNames(gameDir: string, sources: readonly NameSource[]): Sadb
   for (const source of sources) {
     for (const [key, name] of Object.entries(source.names)) {
       const foundByPattern = info[key]?.file === TEXT.patternFile;
-      if (foundByPattern && typeof name === 'string' && name !== found[key] && appears(name)) problems.push(TEXT.differs(key, found[key] ?? '', source.label, name));
+      if (foundByPattern && !patternOnlyNames.has(key) && typeof name === 'string' && name !== found[key] && appears(name)) problems.push(TEXT.differs(key, found[key] ?? '', source.label, name));
     }
   }
   if (!sources.length) problems.push(TEXT.noSources);

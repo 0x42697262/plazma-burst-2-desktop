@@ -388,6 +388,10 @@ repositories.
   test.
 - **One docs directory.** All documentation lives under `docs/`. The root holds only
   `README.md` and `AGENTS.md`.
+- **Client-agnostic features (hard rule).** Features never choose behavior by game client,
+  and built-in code never replaces a game function or adds a global at runtime. Client
+  differences are names, client-table data, or a client adapter
+  ([ADR 0008](../adr/0008-client-agnostic-features.md)).
 - **Modular.** One folder per feature under `src/features/<id>/`, wired in through one
   list per side (wrapper, console). See [layers.md](layers.md).
 - **Language variant.** American English in code, UI text and docs.

@@ -5,3 +5,4 @@ export const PROGRESS_PAGE = (title: string): string => `data:text/html;charset=
 )}`;
 export const showLineScript = (line: string): string => `document.getElementById('line').textContent = ${JSON.stringify(line)};`;
 export const LINE_JOIN = '\n';
+export const nameEntry = (key: string): RegExp => new RegExp(`^\\s*${key}:`, 'm');

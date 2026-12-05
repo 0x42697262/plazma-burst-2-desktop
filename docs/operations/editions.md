@@ -5,6 +5,17 @@ An edition is one app you build and hand out, with its own set of features
 leaves out is not in its bundles, and no `features.json` or `PB2_FEATURES` can turn it
 on: that app says `"<id>" is not in this app` and stops.
 
+## The editions in `editions/`
+
+| Edition | For | What it has |
+|---|---|---|
+| `dev` | `npm start` | Every feature. |
+| `player` | players | The launcher and the three clients, with no console. `login` gives the account panel, so a player switches saved accounts before Play instead of logging in again inside the game. `mods` replaces the game's pictures and sounds once the player makes a `mods/` folder in the app's user folder. |
+| `player-tp` | players who teleport | `player`, plus the console with `tp`, binds (guarded by `settings_guard`) and `chars`. |
+| `diagnostics` | crash reports | The launcher, the console and the hidden `diagnostics` feature. `mods`, as in `player`. |
+| `modder` | mod makers | `hooks`, `mods` and `user_folders`, DevTools on, its folders next to the program ([modder edition](modder-edition.md)). `login` as in `player`. |
+| `server` | the lobby server | [Server editions](#server-editions). |
+
 ## Edition files
 
 One file per edition in `editions/`, named after it. The files are tracked in git, like
@@ -37,6 +48,8 @@ and `chars`, and nothing else: `player_info.chars` picks one command of `player_
 | `diagnostics` | Optional: `hidden`, `host`, `send`, `auto` (see [Diagnostics settings](#diagnostics-settings)) |
 | `obfuscate` | Optional: `true` obfuscates the built scripts (see [Obfuscation](#obfuscation)) |
 | `devtools` | Optional: `true` keeps DevTools and the debugging port in the packaged app (see [releases](releases.md#hardening)); off by default |
+| `userFolder` | Optional: where an installed app keeps `data/`, `game/`, `hooks/` and `mods/`: `"per-user"` (default) or `"beside-exe"` (see [Where an installed app keeps its data](#where-an-installed-app-keeps-its-data)) |
+| `createFolders` | Optional: folder names the app makes in that folder at every start. Needs `user_folders` in `features` ([user_folders](../features/user-folders.md)) |
 
 `dev` is the one edition the tooling relies on: every feature, what `npm start` and
 `npm run verify` build.
@@ -226,6 +239,14 @@ What needs what:
 replaces that module (`packagedRootPlugin`): the code is next to the bundle, and once
 the app is installed (`app.isPackaged`) the user's files (`data/`, `game/`, `hooks/`) go
 to Electron's per-user folder for the app, which differs per edition's title.
+
+`"userFolder": "beside-exe"` puts them next to the program instead: the folder of the
+portable Windows `.exe` (`PORTABLE_EXECUTABLE_DIR`), of the Linux `.AppImage` file
+(`APPIMAGE`, trusted only while the program runs from inside `APPDIR`, so a copy started
+by another AppImage does not inherit that one's folder), or of the program itself. Only `app.isPackaged` changes; from the repository
+it is still the repository. An edition like that is released for Windows as the portable
+`.exe` only, because an uninstaller would delete the folder. The
+[modder edition](modder-edition.md) is one.
 
 ## Server editions
 

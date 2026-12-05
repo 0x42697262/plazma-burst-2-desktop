@@ -1,3 +1,5 @@
+import { KEY_ACTION } from './keys.ts';
+
 export const FILES = Object.freeze({
   frame1: 'scripts/frame1.js',
   frame2: 'scripts/frame2.js',
@@ -10,11 +12,18 @@ export const FILES = Object.freeze({
   lobby: 'scripts/screens/MPLobby.js',
   createMatch: 'scripts/screens/MPCreateMatch.js',
   gameScene: 'scripts/screens/GameScene.js',
+  spritesheets: 'scripts/spritesheets.js',
 });
 
 export type FileKey = keyof typeof FILES;
 export type Rule = Readonly<{ file: FileKey; keys: readonly string[]; what: readonly (string | null)[]; re: string }>;
 export type Check = Readonly<{ file: FileKey; what: string; re: string }>;
+
+const keyDownPattern = (action: string, ...codes: readonly number[]): string => {
+  const condition = codes.map((code) => String.raw`[$\w]+\.keyCode===${code}`).join(String.raw`\|\|`);
+  const byAction = String.raw`⟨_⟩\([^,()]+,PB2Action\.${action}\)`;
+  return String.raw`(?:if\(${condition}\)\s*\{?\s*|(?:\(${condition}\)|${condition}|${byAction})&&\()⟨ID⟩=true(?=[;,)]|\s)`;
+};
 
 export const RULES: readonly Rule[] = Object.freeze([
   { file: 'frame1', keys: ['gameSave'], what: ['the game\'s save (SharedObject "plazma_burst2": data, flush)'],
@@ -29,7 +38,7 @@ export const RULES: readonly Rule[] = Object.freeze([
     re: String.raw`function ⟨ID⟩\(⟨_⟩,⟨_⟩=true\)\s*\{\s*if\(⟨_⟩!="x"&&⟨_⟩\.indexOf\("Error: "\)!=0\)` },
   { file: 'frame2', keys: ['chars', 'me'],
     what: ['characters array', 'index of your character in chars'],
-    re: String.raw`=="god"\)\s*\{\s*⟨ID⟩\[⟨ID⟩\]\.hmax\*=100000;` },
+    re: String.raw`=="god"\)\s*(?:\{\s*|&&\()⟨ID⟩\[⟨ID⟩\]\.hmax\*=(?:100000|1e5)[;,]` },
   { file: 'frame2', keys: ['dead', 'dying', 'updateBody'],
     what: ['character property: dead', 'character property: knocked down (can be revived)',
       'function(i): breaks or restores body parts from their HP'],
@@ -54,7 +63,7 @@ export const RULES: readonly Rule[] = Object.freeze([
   { file: 'frame2', keys: ['walk'], what: ['character property: walk direction this tick'],
     re: String.raw`mc\.⟨ID⟩=1\*Math\.min\(\(mc\.⟨_⟩\+1\)\/2,2\)\*mc\.scale;` },
   { file: 'frame2', keys: ['playerDt'], what: ['player time factor for the next tick'],
-    re: String.raw`⟨ID⟩=\(⟨_⟩\/\(1000\/⟨_⟩\)\+⟨_⟩\*3\)\/4;\s*⟨_⟩=\(⟨_⟩\/\(1000\/30\)\+` },
+    re: String.raw`⟨ID⟩=\(⟨_⟩\/\((?:1000|1e3)\/⟨_⟩\)\+⟨_⟩\*3\)\/4[;,]\s*⟨_⟩=\(⟨_⟩\/\((?:1000|1e3)\/30\)\+` },
   { file: 'actions', keys: ['moveIntentX', 'moveIntentY'],
     what: ['character property: horizontal movement intention (-1 left, 0, 1 right)', 'character property: vertical movement intention (-1 up, 0, 1 down)'],
     re: String.raw`case 247:\s*⟨triggers⟩\[a\]\.⟨trigTargetB⟩\[⟨_⟩\]=⟨_⟩\(⟨triggers⟩\[a\]\.⟨trigTargetB⟩\[⟨_⟩\]\);\s*⟨mapVars⟩\[⟨triggers⟩\[a\]\.⟨trigTargetA⟩\[⟨_⟩\]\]=⟨chars⟩\[⟨triggers⟩\[a\]\.⟨trigTargetB⟩\[⟨_⟩\]\]\.⟨ID⟩;\s*break;\s*case 248:\s*⟨triggers⟩\[a\]\.⟨trigTargetB⟩\[⟨_⟩\]=⟨_⟩\(⟨triggers⟩\[a\]\.⟨trigTargetB⟩\[⟨_⟩\]\);\s*⟨mapVars⟩\[⟨triggers⟩\[a\]\.⟨trigTargetA⟩\[⟨_⟩\]\]=⟨chars⟩\[⟨triggers⟩\[a\]\.⟨trigTargetB⟩\[⟨_⟩\]\]\.⟨ID⟩;` },
@@ -341,17 +350,17 @@ export const RULES: readonly Rule[] = Object.freeze([
     what: ['function(): builds the level from the map text (once per level start)'],
     re: String.raw`function ⟨ID⟩\(\)\s*\{\s*⟨_⟩\(\);\s*⟨_⟩\.⟨_⟩=true;\s*⟨_⟩\.length=0;\s*⟨_⟩=\[-1,-1\];[\s\S]{0,6000}?root\.⟨mapText⟩\.slice\(0,3\)=="<q\."` },
   { file: 'frame2', keys: ['fpsChoice'], what: ['global: the FPS setting, 1 = 20, 2 = 30, 3 = 60 (saved as "framerate")'],
-    re: String.raw`⟨_⟩\("framerate",3,\x60⟨ID⟩\x60\);` },
+    re: String.raw`⟨_⟩\("framerate",3,["\x60]⟨ID⟩["\x60]\)` },
   { file: 'frame2', keys: ['lowPhysics'], what: ['global: the physics setting, true = low (saved as "lite_phys")'],
-    re: String.raw`⟨_⟩\("lite_phys",false,\x60⟨ID⟩\x60\);` },
+    re: String.raw`⟨_⟩\("lite_phys",false,["\x60]⟨ID⟩["\x60]\)` },
   { file: 'frame2', keys: ['applyFps'], what: ['function(): sets the stage frame rate from the FPS setting'],
-    re: String.raw`function ⟨ID⟩\(\)\s*\{\s*stage\.⟨_⟩=⟨fpsChoice⟩==1\?20:\(⟨fpsChoice⟩==2\?30:60\);` },
+    re: String.raw`function ⟨ID⟩\(\)\s*\{\s*(?:CUSTOM_FPS_LIMIT=0,\s*)?stage\.⟨_⟩=⟨fpsChoice⟩==1\?20:\(?⟨fpsChoice⟩==2\?30:60\)?[;}]` },
   { file: 'frame2', keys: ['syncPointHistory'], what: ['function(): copies every physics point to its previous position (Sad Burst calls it when physics quality changes)'],
     re: String.raw`function ⟨ID⟩\(\)\s*\{\s*for\(let i=0;i<⟨ptCount⟩;i\+\+\)\s*\{\s*⟨_⟩\[i\]=⟨ptX⟩\[i\];\s*⟨_⟩\[i\]=⟨ptY⟩\[i\];\s*\}\s*\}` },
   { file: 'frame2', keys: ['charOnDeath'], what: ['character property: trigger run when it dies (-1 = none)'],
     re: String.raw`if\(b\["#ondeath"\]\.charAt\(0\)=="#"\)\s*mc\.⟨ID⟩=b\["#ondeath"\];` },
   { file: 'frame2', keys: ['zoom'], what: ['camera zoom (1 = 100%)'],
-    re: String.raw`if\(b\["#mark"\]==="gamescale"\)\s*\{\s*⟨ID⟩=parseFloat\(b\["#forteam"\]\)\/100;` },
+    re: String.raw`[$\w]+\["#mark"\]==="gamescale"(?:\)\s*\{\s*|&&\()⟨ID⟩=parseFloat\([$\w]+\["#forteam"\]\)\/100[;,]` },
   { file: 'frame2', keys: ['timerTarget'], what: ['timer property: trigger it calls'],
     re: String.raw`if\(b\["#target"\]\.charAt\(0\)==="#"\)\s*⟨timers⟩\[⟨timerCount⟩\]\.⟨ID⟩=b\["#target"\];` },
   { file: 'frame2', keys: ['varSyncOn'], what: ['map engine mark: variable syncing allowed'],
@@ -362,21 +371,23 @@ export const RULES: readonly Rule[] = Object.freeze([
   { file: 'frame2', keys: ['mapId'], what: ['ID of the map loaded last (campaign "c31a" or a custom map ID)'],
     re: String.raw`⟨_⟩=str;\s*⟨ID⟩=str;\s*⟨_⟩\.visible=true;\s*⟨_⟩\.⟨_⟩\.gotoAndPlay\(1\);\s*if\(⟨_⟩\[⟨_⟩\]!=undefined\)` },
   { file: 'frame2', keys: ['ragdollKey'], what: ['ragdoll key held (X): your body goes limp while it is true'],
-    re: String.raw`if\(event\.keyCode===88\)\s*⟨ID⟩=true;` },
-  { file: 'frame2', keys: ['mouseHeld'], what: ['left mouse button held over the game: fires your gun or swings your swords'],
-    re: String.raw`mc\["tary"\]=\(⟨_⟩-game\["y"\]\)\/⟨_⟩;\s*if\(⟨ID⟩&&` },
+    re: keyDownPattern(KEY_ACTION.fall, 88) },
+  { file: 'frame2', keys: ['charAimX', '_', 'charAimY', '_', 'mouseHeld'], what: [
+    'character property: aim X in world coordinates', null, 'character property: aim Y in world coordinates', null,
+    'left mouse button held over the game: fires your gun or swings your swords'],
+    re: String.raw`mc(?:\["|\.)⟨PROP⟩(?:"\])?=\(⟨ID⟩-game\["x"\]\)\/⟨zoom⟩[;,]\s*mc(?:\["|\.)⟨PROP⟩(?:"\])?=\(⟨ID⟩-game\["y"\]\)\/⟨zoom⟩(?:;\s*if\(|,)⟨ID⟩&&⟨_⟩===⟨_⟩\.⟨_⟩` },
   { file: 'frame2', keys: ['charFiring'], what: ['character property: fire held (the mouse for your character, the state message for the others)'],
-    re: String.raw`if\(⟨mouseHeld⟩&&⟨_⟩===⟨_⟩\.⟨_⟩\)\s*\{\s*if\(mc\.⟨ID⟩==false\)` },
+    re: String.raw`⟨mouseHeld⟩&&⟨_⟩===⟨_⟩\.⟨_⟩(?:\)\s*\{\s*if\(|\?\()mc\.⟨ID⟩==false` },
   { file: 'frame2', keys: ['charLimp'], what: ['character property: limp (X held: the ragdoll key for your character, the state message for the others)'],
-    re: String.raw`if\(i===⟨me⟩\)\s*\{\s*mc\.⟨ID⟩=⟨ragdollKey⟩;` },
+    re: String.raw`[$\w]+===⟨me⟩(?:\)\s*\{\s*|&&\()mc\.⟨ID⟩=⟨ragdollKey⟩[;)]` },
   { file: 'frame2', keys: ['keyUp'], what: ['jump key held'],
-    re: String.raw`if\(event\.keyCode===87\|\|event\.keyCode===38\|\|event\.keyCode===32\)\s*\{\s*⟨ID⟩=true;` },
+    re: keyDownPattern(KEY_ACTION.jump, 87, 38, 32) },
   { file: 'frame2', keys: ['keyLeft'], what: ['move left key held (A or left arrow)'],
-    re: String.raw`if\(event\.keyCode===65\|\|event\.keyCode===37\)\s*⟨ID⟩=true;` },
+    re: keyDownPattern(KEY_ACTION.left, 65, 37) },
   { file: 'frame2', keys: ['keyRight'], what: ['move right key held (D or right arrow)'],
-    re: String.raw`if\(event\.keyCode===68\|\|event\.keyCode===39\)\s*⟨ID⟩=true;` },
+    re: keyDownPattern(KEY_ACTION.right, 68, 39) },
   { file: 'frame2', keys: ['keyDown'], what: ['crouch key held'],
-    re: String.raw`if\(event\.keyCode===83\|\|event\.keyCode===40\)\s*⟨ID⟩=true;` },
+    re: keyDownPattern(KEY_ACTION.crouch, 83, 40) },
   { file: 'frame2', keys: ['mp'], what: ['true in a multiplayer match'],
     re: String.raw`if\(!⟨ID⟩\|\|⟨_⟩==="bot 1"\|\|⟨_⟩==="bot 0"\)` },
   { file: 'frame2', keys: ['chatTyping'], what: ['in-game chat input is open'],
@@ -401,6 +412,25 @@ export const RULES: readonly Rule[] = Object.freeze([
     re: String.raw`⟨ID⟩="failed";\s*if\(⟨_⟩\[⟨me⟩\]\.⟨_⟩==⟨me⟩\|\|⟨_⟩\[⟨me⟩\]\.⟨_⟩==-1\)\s*\{\s*⟨ID⟩="BAD LUCK, YOU DIED\."` },
   { file: 'frame2', keys: ['fadeOverlay'], what: ['black fade overlay (globalThis property)'],
     re: String.raw`⟨ID⟩\.visible=true;\s*if\(!⟨_⟩\)\s*\{\s*⟨_⟩=Math\.random\(\)\*Math\.PI\*2;` },
+  { file: 'spritesheets', keys: ['sheetPath', 'sheetRatio'],
+    what: ['sprite sheet loader parameter: the sheet\'s path without extension ("flash_export/guns")',
+      'sprite sheet loader: how much the game scales the sheet\'s picture and frame rectangles (its quality setting / 4)'],
+    re: String.raw`function ⟨_⟩\(⟨ID⟩,scale,⟨_⟩=false\)\s*\{\s*let drawable=null;\s*let img=new Image\(\);\s*let ⟨ID⟩=1;` },
+  { file: 'spritesheets', keys: ['frameVar'], what: ['frame drawing: local variable holding the frame being drawn'],
+    re: String.raw`let ⟨ID⟩=arr\[mc\.currentFrame-1\];` },
+  { file: 'spritesheets',
+    keys: ['sheetPart', 'frameSrcX', 'frameSrcY', 'frameWidth', 'frameHeight', 'frameRegX', 'frameRegY'],
+    what: ['sprite sheet loader: the part (frames and picture) being filled', 'frame property: x in the picture',
+      'frame property: y in the picture', 'frame property: width in the picture', 'frame property: height in the picture',
+      'frame property: registration point x', 'frame property: registration point y'],
+    re: String.raw`⟨ID⟩\.frames\.push\(\{\s*⟨ID⟩: arr\[i\]\[0\]\*⟨sheetRatio⟩,\s*⟨ID⟩: arr\[i\]\[1\]\*⟨sheetRatio⟩,\s*⟨ID⟩: arr\[i\]\[2\]\*⟨sheetRatio⟩,\s*⟨ID⟩: arr\[i\]\[3\]\*⟨sheetRatio⟩,\s*rotation: arr\[i\]\[4\]\*⟨sheetRatio⟩,\s*⟨ID⟩: arr\[i\]\[5\]\*⟨sheetRatio⟩,\s*⟨ID⟩: arr\[i\]\[6\]\*⟨sheetRatio⟩,` },
+  { file: 'spritesheets', keys: ['skyPart'], what: ['sky loader: the part whose frames are the sky pictures'],
+    re: String.raw`⟨ID⟩\.frames\[i\]=\{\s*⟨frameSrcX⟩: 0,` },
+  { file: 'spritesheets', keys: ['skyRatio'], what: ['sky loader: how much the game scales each sky picture (its quality setting)'],
+    re: String.raw`let ⟨ID⟩=1;\s*if\(SpriteSheets\.⟨_⟩!==scale\)\s*\{\s*for\(let i=0;i<⟨_⟩;i\+\+\)` },
+  { file: 'spritesheets', keys: ['colorCopy', 'colorSource'],
+    what: ['tinted copy of a picture: the copy (a canvas)', 'tinted copy of a picture: the picture it is made from'],
+    re: String.raw`⟨ID⟩\.width=⟨ID⟩\.width;\s*⟨_⟩\.height=⟨_⟩\.height;\s*let ctx=⟨_⟩\.getContext\("2d"\);\s*ctx\.filter=colorTransform\.toCSSFilter\(\);\s*ctx\.drawImage\(⟨_⟩,0,0\);` },
 ]);
 
 export const CHECKS: readonly Check[] = Object.freeze([

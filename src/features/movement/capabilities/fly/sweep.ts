@@ -1,8 +1,9 @@
 import { game } from '#console/kernel/game/bindings.ts';
-import { AIM_X_FIELD, AIM_Y_FIELD } from '../../keys.ts';
+import { nameOf } from '#console/kernel/game/names.ts';
+import { SWEEP_NAME_KEYS } from '#shared/names/keys.ts';
 
 type AimHolder = Record<string, unknown> & { x: number; y: number };
-type HeldAim = { character: AimHolder; gameAim: { x: unknown; y: unknown } };
+type HeldAim = { character: AimHolder; fieldX: string; fieldY: string; gameAim: { x: unknown; y: unknown } };
 
 export type SwingAim = Readonly<{ axisX: number; axisY: number; along: number; across: number }>;
 
@@ -15,9 +16,12 @@ export type SweepState = {
 
 export const sweep: SweepState = { active: false, direction: 1, range: 0, inverse: false, upOnly: false, swing: null, atCursor: false, sideCarry: 0, ragdollCarry: 0, held: null, holdsKeys: false };
 
+export function requireSweepNames(): void {
+  for (const key of SWEEP_NAME_KEYS) nameOf(key);
+}
+
 type KeyName = 'ragdoll' | 'mouse' | 'left' | 'right';
 type HeldKeys = Partial<Record<KeyName, boolean>>;
-const keys = game as unknown as { holdKeys(held: HeldKeys): void };
 const keysHeld = new Set<KeyName>();
 
 export function holdKeys(wanted: Readonly<{ ragdoll: boolean | null; mouse: boolean; side: number | null }>): void {
@@ -30,7 +34,7 @@ export function holdKeys(wanted: Readonly<{ ragdoll: boolean | null; mouse: bool
   }
   for (const name of Object.keys(held) as KeyName[]) keysHeld.add(name);
   sweep.holdsKeys = keysHeld.size > 0;
-  keys.holdKeys(held);
+  game.holdKeys(held);
 }
 
 function releaseKeys(): void {
@@ -39,11 +43,10 @@ function releaseKeys(): void {
   for (const name of keysHeld) released[name] = false;
   keysHeld.clear();
   sweep.holdsKeys = false;
-  keys.holdKeys(released);
+  game.holdKeys(released);
 }
 
-export function cursorSide(character: AimHolder, deadZone: number): number {
-  const cursorX = sweep.held?.gameAim.x;
+export function cursorSide(character: AimHolder, cursorX: unknown, deadZone: number): number {
   if (typeof cursorX !== 'number' || Math.abs(cursorX - character.x) <= deadZone) return 0;
   return Math.sign(cursorX - character.x);
 }
@@ -53,10 +56,10 @@ export function releaseAim(): void {
   const { held } = sweep;
   if (!held) return;
   sweep.held = null;
-  Reflect.deleteProperty(held.character, AIM_X_FIELD);
-  Reflect.deleteProperty(held.character, AIM_Y_FIELD);
-  held.character[AIM_X_FIELD] = held.gameAim.x;
-  held.character[AIM_Y_FIELD] = held.gameAim.y;
+  Reflect.deleteProperty(held.character, held.fieldX);
+  Reflect.deleteProperty(held.character, held.fieldY);
+  held.character[held.fieldX] = held.gameAim.x;
+  held.character[held.fieldY] = held.gameAim.y;
 }
 
 function swingOffset(swing: SwingAim): { x: number; y: number } {
@@ -73,20 +76,25 @@ function aimHeight(character: AimHolder, gameAimY: unknown): unknown {
   return sweep.inverse ? character.y + (character.y - gameAimY) : gameAimY;
 }
 
+const sweptX = (character: AimHolder, gameAimX: unknown): unknown => sweep.atCursor ? gameAimX : character.x + swingOffset(sweep.swing ?? LEVEL_SWING).x;
+const sweptY = (character: AimHolder, gameAimY: unknown): unknown => sweep.atCursor ? gameAimY : sweep.swing === null ? aimHeight(character, gameAimY) : character.y + swingOffset(sweep.swing).y;
+
 export function holdAim(character: AimHolder): void {
   if (sweep.held?.character === character) return;
   releaseAim();
-  const held: HeldAim = { character, gameAim: { x: character[AIM_X_FIELD], y: character[AIM_Y_FIELD] } };
-  Object.defineProperty(character, AIM_X_FIELD, {
+  const fieldX = nameOf('charAimX');
+  const fieldY = nameOf('charAimY');
+  const held: HeldAim = { character, fieldX, fieldY, gameAim: { x: character[fieldX], y: character[fieldY] } };
+  Object.defineProperty(character, fieldX, {
     configurable: true,
     enumerable: true,
-    get: (): unknown => (sweep.atCursor ? held.gameAim.x : character.x + swingOffset(sweep.swing ?? LEVEL_SWING).x),
+    get: (): unknown => sweptX(character, held.gameAim.x),
     set: (gameAimX: unknown): void => { held.gameAim.x = gameAimX; },
   });
-  Object.defineProperty(character, AIM_Y_FIELD, {
+  Object.defineProperty(character, fieldY, {
     configurable: true,
     enumerable: true,
-    get: (): unknown => (sweep.atCursor ? held.gameAim.y : sweep.swing === null ? aimHeight(character, held.gameAim.y) : character.y + swingOffset(sweep.swing).y),
+    get: (): unknown => sweptY(character, held.gameAim.y),
     set: (gameAimY: unknown): void => { held.gameAim.y = gameAimY; },
   });
   sweep.held = held;

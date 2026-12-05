@@ -30,7 +30,9 @@ export const NAME_KEYS = Object.freeze([
   'zoom', 'timerTarget', 'varSyncOn', 'mapVars', 'mapId', 'keyUp', 'keyDown', 'mp', 'chatTyping', 'customMap',
   'openChat', 'sayTrigger', 'chatPopups', 'chatPanel', 'chatPanelText', 'uiOverlay', 'levelState', 'failText',
   'fadeOverlay', 'fpsChoice', 'lowPhysics', 'applyFps', 'syncPointHistory', 'ragdollKey', 'mouseHeld', 'keyLeft', 'keyRight',
-  'charFiring', 'charLimp',
+  'charFiring', 'charLimp', 'charAimX', 'charAimY',
+  'sheetPath', 'sheetRatio', 'frameVar', 'sheetPart', 'frameSrcX', 'frameSrcY', 'frameWidth', 'frameHeight',
+  'frameRegX', 'frameRegY', 'skyPart', 'skyRatio', 'colorCopy', 'colorSource',
 ] as const);
 export type NameKey = typeof NAME_KEYS[number] | 'version';
 

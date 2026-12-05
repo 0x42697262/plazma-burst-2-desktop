@@ -3,7 +3,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { CHECKS, FILES, MAX_PASSES, RULES, type FileKey, type Rule } from './constants.ts';
 import {
-  ANY_NAME_PATTERN, CAPTURE_KEY, CAPTURE_PATTERN, ESCAPED_MATCH, GLOBAL_FLAG, HEX_RADIX, IGNORED_KEY, LINE_END, NON_ASCII, PLACEHOLDER, SPECIAL_CHARACTERS,
+  ANY_NAME_PATTERN, CAPTURE_KEY, CAPTURE_PATTERN, PROPERTY_CAPTURE_KEY, PROPERTY_CAPTURE_PATTERN, ESCAPED_MATCH, GLOBAL_FLAG, HEX_RADIX, IGNORED_KEY, LINE_END, NON_ASCII, PLACEHOLDER, SPECIAL_CHARACTERS,
   STRINGS_FILE, STRING_PREFIX, STRING_VARIABLE, TEXT_ENCODING, UNICODE_DIGITS, UNICODE_PREFIX, UNKNOWN_VERSION, VERSION_FILE, ZERO,
 } from './keys.ts';
 import { TEXT } from './text.ts';
@@ -48,6 +48,7 @@ export function decode(source: string, strings: ReadonlyMap<string, string>): st
 export function compile(source: string, found: Readonly<Record<string, string>>): RegExp {
   const pattern = source.replace(PLACEHOLDER, (_match, key: string) => {
     if (key === CAPTURE_KEY) return CAPTURE_PATTERN;
+    if (key === PROPERTY_CAPTURE_KEY) return PROPERTY_CAPTURE_PATTERN;
     if (key === IGNORED_KEY) return ANY_NAME_PATTERN;
     const name = found[key];
     if (!name) throw new Error(TEXT.needsFirst(key));

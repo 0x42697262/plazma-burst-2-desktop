@@ -25,5 +25,6 @@ export type WrapperDeps = Readonly<{
   gameDir: string;
   devKvFile: string;
   host: string;
+  gamePrefix: string;
   devPrefix: string;
 }>;

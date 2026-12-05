@@ -11,6 +11,7 @@ export function injectTags(html: string, plan: Plan): string {
 export function runtimeScript(plan: Plan, runtimeBundle: string): string {
   const config = {
     names: plan.names,
+    scripts: plan.scripts,
     targets: plan.targets,
     sendUrl: ROUTE_DIR + ROUTES.send,
     hooks: plan.hooks.map((hook) => ({

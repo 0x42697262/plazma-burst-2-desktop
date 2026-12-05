@@ -1,0 +1,29 @@
+{
+  "name": "modder",
+  "title": "Plazma Burst 2 Modder",
+  "appId": "io.github.plazma-burst-2-desktop.modder",
+  "devtools": true,
+  "userFolder": "beside-exe",
+  "createFolders": [
+    "hooks",
+    "mods",
+    "game",
+    "game.sadburst-erich5",
+    "game.sadburst",
+    "data"
+  ],
+  "features": [
+    "server_list",
+    "lobby_task_guard",
+    "cert_pinning",
+    "client_sadburst",
+    "client_sadburst_erich5",
+    "game_setup",
+    "dev_console",
+    "console_core",
+    "hooks",
+    "mods",
+    "user_folders",
+    "login"
+  ]
+}

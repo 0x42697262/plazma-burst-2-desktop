@@ -2,6 +2,7 @@ import type { FrameOverride, OverrideContext } from '#console/feature-types.ts';
 import type { MovingCharacter } from '#console/kernel/game/types.ts';
 import { CAPABILITY } from '#shared/features/keys.ts';
 import { game } from '#console/kernel/game/bindings.ts';
+import { nameOf } from '#console/kernel/game/names.ts';
 import { GAME_FIELDS } from '#console/kernel/game/fields.ts';
 import { FLY_MODE, SETTING, SWEEP_AIM, SWEEP_MEASURE, SWEEP_MODES, SWEEP_THROTTLE } from '#features/movement/keys.ts';
 import { GAME_HEIGHT, GAME_WIDTH } from '#console/kernel/game/constants.ts';
@@ -42,9 +43,6 @@ function flyFree(character: MovingCharacter, tick: number): void {
   if (settings.effective(SETTING.flyUpright) === true) character[GAME_FIELDS.STABILITY] = STEADY_STABILITY;
 }
 
-type SweepBindings = { fpsChoice(): unknown; lowPhysics(): unknown; zoom(): number; isMouseHeld(): boolean };
-const sweepGame = game as unknown as SweepBindings;
-
 export const isDirectional = (): boolean => settings.effective(SETTING.flySweepAim) === SWEEP_AIM.directional;
 
 export const isInverse = (): boolean => {
@@ -70,7 +68,7 @@ function shaped(share: number): number {
 }
 
 function steerByEdge(character: MovingCharacter, cursor: { x: unknown; y: unknown }, isStarting: boolean): number {
-  const zoom = Number(sweepGame.zoom()) || 1;
+  const zoom = Number(game.zoom()) || 1;
   const isByDistance = settings.effective(SETTING.flySweepMeasure) === SWEEP_MEASURE.distance;
   const reach = numberSetting(SETTING.flySweepReach);
   const towardX = isByDistance ? (Number(cursor.x) - character.x) / reach : ((Number(cursor.x) - character.x) * zoom) / GAME_WIDTH;
@@ -89,12 +87,32 @@ function steerByEdge(character: MovingCharacter, cursor: { x: unknown; y: unknow
   return Math.sign(towardX);
 }
 
-export const isSweepReady = (): boolean => sweepGame.fpsChoice() === SWEEP_FPS_CHOICE && sweepGame.lowPhysics() !== true;
+export const isSweepReady = (): boolean => game.fpsChoice() === SWEEP_FPS_CHOICE && game.lowPhysics() !== true;
 
 export const sweepRange = (): number => {
   const range = numberSetting(SETTING.flySweepRange);
   return aimWatched() ? Math.min(range, OUTSIDE_VIEW_AIM_X) : range;
 };
+
+function beginSweepFrame(character: MovingCharacter, cursorX: unknown, withMouse: boolean, isStarting: boolean): void {
+  if (isStarting) sweep.direction = -(Math.sign(Number(cursorX) - character.x) || 1);
+  const isShooting = !withMouse && !isStarting && settings.effective(SETTING.flySweepShoot) === true && game.isMouseHeld();
+  sweep.atCursor = isShooting && !sweep.atCursor;
+  if (!sweep.atCursor) sweep.direction = -sweep.direction;
+  sweep.range = sweepRange();
+  sweep.inverse = isInverse();
+  sweep.upOnly = settings.effective(SETTING.flySweepAim) === SWEEP_AIM.up;
+}
+
+function steerSweepFrame(character: MovingCharacter, cursor: { x: unknown; y: unknown }, withMouse: boolean, isStarting: boolean): void {
+  if (isEdge()) {
+    const side = steerByEdge(character, cursor, isStarting);
+    holdKeys({ ragdoll: holdsRagdoll(), mouse: withMouse, side: isDirectional() ? side : null });
+    return;
+  }
+  sweep.swing = null;
+  holdKeys({ ragdoll: holdsRagdoll(), mouse: withMouse, side: isDirectional() ? cursorSide(character, cursor.x, DIRECTIONAL_DEAD_ZONE) : null });
+}
 
 function flySweep(character: MovingCharacter, withMouse: boolean): void {
   if (!sweep.active || !isSweepReady()) {
@@ -102,22 +120,10 @@ function flySweep(character: MovingCharacter, withMouse: boolean): void {
     return;
   }
   const isStarting = sweep.held?.character !== character;
-  if (isStarting) sweep.direction = -(Math.sign(Number(character.tarx) - character.x) || 1);
-  const isShooting = !withMouse && !isStarting && settings.effective(SETTING.flySweepShoot) === true && sweepGame.isMouseHeld();
-  sweep.atCursor = isShooting && !sweep.atCursor;
-  if (!sweep.atCursor) sweep.direction = -sweep.direction;
-  sweep.range = sweepRange();
-  sweep.inverse = isInverse();
-  sweep.upOnly = settings.effective(SETTING.flySweepAim) === SWEEP_AIM.up;
+  beginSweepFrame(character, character[nameOf('charAimX')], withMouse, isStarting);
   holdAim(character);
   const cursor = sweep.held?.gameAim ?? { x: character.x, y: character.y };
-  if (isEdge()) {
-    const side = steerByEdge(character, cursor, isStarting);
-    holdKeys({ ragdoll: holdsRagdoll(), mouse: withMouse, side: isDirectional() ? side : null });
-    return;
-  }
-  sweep.swing = null;
-  holdKeys({ ragdoll: holdsRagdoll(), mouse: withMouse, side: isDirectional() ? cursorSide(character, DIRECTIONAL_DEAD_ZONE) : null });
+  steerSweepFrame(character, cursor, withMouse, isStarting);
 }
 
 function apply({ character, running, tick }: OverrideContext): void {

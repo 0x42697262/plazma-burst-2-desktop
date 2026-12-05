@@ -21,6 +21,8 @@ export const NETLOG_DIR = path.join(DATA_DIR, 'netlogs');
 export const MOVELOG_DIR = path.join(DATA_DIR, 'movelogs');
 export const SCREENSHOT_DIR = path.join(DATA_DIR, 'screenshots');
 export const REMOTE_TESTER_DATA_DIR = path.join(DATA_DIR, 'remote-data');
+export const MODS_FOLDER_NAME = 'mods';
+export const MODS_DIR = path.join(USER_ROOT, MODS_FOLDER_NAME);
 
 const OFFICIAL_MAPS_DIR = path.join(DATA_DIR, 'maps');
 

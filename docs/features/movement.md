@@ -29,13 +29,15 @@ overrides in `src/console/kernel/overrides/frame.ts`.
   command: `fly sweep --on` starts sweeping (and arms `fly sweep`), `--off` stops, `--toggle`
   switches. It only sweeps at 60 FPS with high physics (`fps 60 high`, [fps](fps.md)).
   `fly_sweep_range` (700 game units) is how far left and right of you it aims.
-  - How: it overrides your character's aim x (`tarx`), not the mouse. The game computes `tarx`
+  - How: it overrides your character's aim x (`tarx`, the `charAimX` name), not the mouse. The game computes `tarx`
     from the mouse each tick (`frame2.js:33879`) and turns you to face it (`36364`); while
     sweeping, `tarx` on your character reads your x plus or minus the range, flipping side
     every tick, and the game's own writes are kept aside. The camera and the drawn crosshair
     follow the mouse, not `tarx`, so neither moves. It is a getter on your character object
     only: no global changes. Stopping, another fly mode, low physics, death or a pause puts
-    the game's own aim back.
+    the game's own aim back. All three clients work the same way: Sad Burst 2 sets `tarx`
+    from the pointer like the official game, so the getter is the same on each
+    ([ADR 0008](../adr/0008-client-agnostic-features.md)).
   - It holds ragdoll (X, the game's `ragdollKey`, set on key 88 at `frame2.js:27403`) for you
     every tick while it sweeps: the sweep only lifts you while you are limp. `fly sword` sweeps
     the same way and also holds the left mouse button (`mouseHeld`, which the tick reads to
@@ -57,7 +59,7 @@ overrides in `src/console/kernel/overrides/frame.ts`.
       through you (above lifts you), and left or right (`keyLeft`, `keyRight`, the A and D
       flags) is held toward the cursor's side, the walking push the game gives a limp body
       (`frame2.js:37388`); within 50 of straight above or below, neither.
-    - `--inverse`: only the aim height is mirrored (`tary`, a getter like `tarx`), so the cursor
+    - `--inverse`: only the aim height is mirrored, so the cursor
       above you lifts you.
     - `--plain`: the plain sweep; the cursor below you lifts you.
     - `--up`: only up. The swing always circles the point below you, wherever the cursor is;
