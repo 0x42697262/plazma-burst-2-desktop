@@ -413,7 +413,7 @@ export const RULES: readonly Rule[] = Object.freeze([
   { file: 'frame2', keys: ['fadeOverlay'], what: ['black fade overlay (globalThis property)'],
     re: String.raw`⟨ID⟩\.visible=true;\s*if\(!⟨_⟩\)\s*\{\s*⟨_⟩=Math\.random\(\)\*Math\.PI\*2;` },
   { file: 'spritesheets', keys: ['sheetPath', 'sheetRatio'],
-    what: ['sprite sheet loader parameter: the sheet\'s path without extension (\"flash_export/guns\")',
+    what: ['sprite sheet loader parameter: the sheet\'s path without extension ("flash_export/guns")',
       'sprite sheet loader: how much the game scales the sheet\'s picture and frame rectangles (its quality setting / 4)'],
     re: String.raw`function ⟨_⟩\(⟨ID⟩,scale,⟨_⟩=false\)\s*\{\s*let drawable=null;\s*let img=new Image\(\);\s*let ⟨ID⟩=1;` },
   { file: 'spritesheets', keys: ['frameVar'], what: ['frame drawing: local variable holding the frame being drawn'],

@@ -166,7 +166,7 @@ test('a list of folders to create needs the user_folders feature', () => {
     fs.writeFileSync(path.join(folder, 'mine.json'), JSON.stringify({ name: 'mine', title: 'Mine', appId: 'a.b', features: [], createFolders: ['mods'] }));
     const built = readEdition('mine', folder);
     assert.deepEqual(built.missing, ['user_folders']);
-    assert.deepEqual(built.problems, ['the \"createFolders\" list needs the feature: add \"user_folders\" to the edition']);
+    assert.deepEqual(built.problems, ['the "createFolders" list needs the feature: add "user_folders" to the edition']);
   } finally {
     fs.rmSync(folder, { recursive: true, force: true });
   }
