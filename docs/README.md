@@ -13,6 +13,7 @@
 - [0005 Editions, and a page core apart from the dev console](adr/0005-editions-and-page-core.md)
 - [0006 Capabilities: one flag per command, inside feature folders](adr/0006-capabilities.md)
 - [0007 Server editions: a lobby server and its web client, released as one bundle](adr/0007-server-editions.md)
+- [0008 Features do not know which game client runs them](adr/0008-client-agnostic-features.md)
 
 ## Features
 - [hooks.md](features/hooks.md): changing the game's scripts as they are served
