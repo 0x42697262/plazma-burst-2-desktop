@@ -1,7 +1,6 @@
 import { game } from '#console/kernel/game/bindings.ts';
 import { nameOf } from '#console/kernel/game/names.ts';
-import { SWEEP_NAME_KEYS, SWEEP_NATIVE_INPUT_KEYS } from '#shared/clients/keys.ts';
-import { releaseNativeAim, usesNativeSweep } from './native-input.ts';
+import { SWEEP_NAME_KEYS } from '#shared/names/keys.ts';
 
 type AimHolder = Record<string, unknown> & { x: number; y: number };
 type HeldAim = { character: AimHolder; fieldX: string; fieldY: string; gameAim: { x: unknown; y: unknown } };
@@ -19,7 +18,6 @@ export const sweep: SweepState = { active: false, direction: 1, range: 0, invers
 
 export function requireSweepNames(): void {
   for (const key of SWEEP_NAME_KEYS) nameOf(key);
-  if (usesNativeSweep) for (const key of SWEEP_NATIVE_INPUT_KEYS) nameOf(key);
 }
 
 type KeyName = 'ragdoll' | 'mouse' | 'left' | 'right';
@@ -55,7 +53,6 @@ export function cursorSide(character: AimHolder, cursorX: unknown, deadZone: num
 
 export function releaseAim(): void {
   releaseKeys();
-  releaseNativeAim();
   const { held } = sweep;
   if (!held) return;
   sweep.held = null;
@@ -81,10 +78,6 @@ function aimHeight(character: AimHolder, gameAimY: unknown): unknown {
 
 const sweptX = (character: AimHolder, gameAimX: unknown): unknown => sweep.atCursor ? gameAimX : character.x + swingOffset(sweep.swing ?? LEVEL_SWING).x;
 const sweptY = (character: AimHolder, gameAimY: unknown): unknown => sweep.atCursor ? gameAimY : sweep.swing === null ? aimHeight(character, gameAimY) : character.y + swingOffset(sweep.swing).y;
-
-export function sweptAim(character: AimHolder, cursor: { x: unknown; y: unknown }): { x: unknown; y: unknown } {
-  return { x: sweptX(character, cursor.x), y: sweptY(character, cursor.y) };
-}
 
 export function holdAim(character: AimHolder): void {
   if (sweep.held?.character === character) return;

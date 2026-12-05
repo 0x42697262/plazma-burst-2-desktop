@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import type { GameClient } from '#kernel/config/clients.ts';
-import { SWEEP_NAME_KEYS, SWEEP_NATIVE_INPUT_KEYS } from '#shared/clients/keys.ts';
+import { SWEEP_NAME_KEYS } from '#shared/names/keys.ts';
 import { readGameVersion } from '#wrapper/platform/game-files.ts';
 import { NAMES_VERSION } from '#wrapper/platform/keys.ts';
 import { JOBS } from '#tools/fetch-game/constants.ts';
@@ -14,7 +14,7 @@ import { nameEntry, TEXT_ENCODING } from '../keys.ts';
 function namesVersion(file: string): string | null {
   try {
     const text = fs.readFileSync(file, TEXT_ENCODING);
-    if (![...SWEEP_NAME_KEYS, ...SWEEP_NATIVE_INPUT_KEYS].every((key) => nameEntry(key).test(text))) return null;
+    if (!SWEEP_NAME_KEYS.every((key) => nameEntry(key).test(text))) return null;
     return NAMES_VERSION.exec(text)?.[1] ?? null;
   } catch {
     return null;

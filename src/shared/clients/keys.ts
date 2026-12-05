@@ -107,5 +107,3 @@ export const usesOfficialServers = (client: string | null): boolean => CLIENT_LI
 export const clientOfVersion = (version: unknown): ClientId => (
   typeof version === 'string' ? OTHER_CLIENT_LIST.find((details) => version.startsWith(details.versionPrefix))?.id ?? CLIENT.official : CLIENT.official
 );
-export const SWEEP_NAME_KEYS = Object.freeze(['charAimX', 'charAimY', 'fpsChoice', 'lowPhysics', 'zoom', 'ragdollKey', 'mouseHeld', 'keyLeft', 'keyRight'] as const);
-export const SWEEP_NATIVE_INPUT_KEYS = Object.freeze(['aimPointerX', 'aimPointerY', 'updateCharacters'] as const);

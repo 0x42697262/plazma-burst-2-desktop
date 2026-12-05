@@ -10,11 +10,7 @@ import { settings } from '#console/kernel/state/store.ts';
 import { DIRECTIONAL_DEAD_ZONE, EDGE_DEAD_ZONE, HALF_TURN_RADIANS, FLY_DAMPING, FRAMES_PER_TICK_AT_60_FPS, FULL_LIFT, OUTSIDE_VIEW_AIM_X, STEADY_STABILITY } from '../../constants.ts';
 import { SWEEP_FPS_CHOICE } from '../../keys.ts';
 import { aimWatched } from '#console/kernel/overrides/server-checks.ts';
-import { LEVEL_SWING, cursorSide, holdAim, holdKeys, releaseAim, setSweeping, sweep, sweptAim } from './sweep.ts';
-import { holdNativeAim, usesNativeSweep } from './native-input.ts';
-import { print } from '#console/kernel/ui/log.ts';
-import { COLOR } from '#console/kernel/core/keys.ts';
-import { TEXT } from './text.ts';
+import { LEVEL_SWING, cursorSide, holdAim, holdKeys, releaseAim, sweep } from './sweep.ts';
 import { OVERRIDE_NAME } from '../../keys.ts';
 import { isAlive } from '../../services/character.ts';
 
@@ -118,26 +114,9 @@ function steerSweepFrame(character: MovingCharacter, cursor: { x: unknown; y: un
   holdKeys({ ragdoll: holdsRagdoll(), mouse: withMouse, side: isDirectional() ? cursorSide(character, cursor.x, DIRECTIONAL_DEAD_ZONE) : null });
 }
 
-function stopNativeSweep(): void {
-  setSweeping(false);
-  print(TEXT.nativeInputUnavailable, COLOR.warn);
-}
-
 function flySweep(character: MovingCharacter, withMouse: boolean): void {
   if (!sweep.active || !isSweepReady()) {
     releaseAim();
-    return;
-  }
-  if (usesNativeSweep) {
-    holdNativeAim(character, (cursor, isStarting) => {
-      if (!sweep.active || !isSweepReady() || !game.isRunning() || !isAlive(character)) {
-        releaseAim();
-        return null;
-      }
-      beginSweepFrame(character, cursor.x, withMouse, isStarting);
-      steerSweepFrame(character, cursor, withMouse, isStarting);
-      return sweptAim(character, cursor);
-    }, stopNativeSweep);
     return;
   }
   const isStarting = sweep.held?.character !== character;
