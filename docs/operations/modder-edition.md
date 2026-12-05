@@ -27,34 +27,20 @@ Play; then the app downloads it into them.
 2. **Replace a file.** Put your version in `mods/<kind>/` with the same name, for example
    `mods/sounds/main_song.mp3`. Restart the app, or press Ctrl+R in the game.
 3. **Change the game's code with a hook.** Copy a template to a hook of your own:
-   `hooks/high-resolution-assets.example.js` (the repository's copy) to
-   `hooks/high-resolution-assets.js`, edit it, press Ctrl+R. The dev console (Shift+\`) has
+   `hooks/log-player.example.js` (the repository's copy) to `hooks/log-player.js`, edit it,
+   press Ctrl+R. The dev console (Shift+\`) has
    `hooks`, which lists every hook, whether it loaded, and why not. How hooks work:
    [hooks](../features/hooks.md).
 4. **Check what happened.** The edition keeps DevTools (`"devtools": true`): Ctrl+Shift+I,
    or View > Toggle Developer Tools (press Alt to show the menu). A missing picture or a
    hook that threw shows in its console.
 
-## The high-resolution hook
+## The high-resolution hooks
 
-`hooks/high-resolution-assets.example.js` makes the game draw larger replacement pictures at
-the stock size: put a sprite sheet or sky frame with 2 times the pixels into `mods/`, and the
-game keeps its on-screen size and gets the sharper picture.
-
-- Covers the sky frames and the sprite sheets: `skins`, `guns`, `decorations`, `effects`,
-  `vehicles` and `interface` ([mods](../features/mods.md#folders)).
-- The multiplier is found from the loaded picture and capped by the `RESOLUTION` table at the
-  top of the file (2 by default, 4 at most; 1 turns a kind off). A picture of stock size is
-  left alone.
-- The sheet must keep the original layout, only with more pixels in the same proportions.
-- Not covered: `images`, `menu` and the individual Sad Burst 2 skins (`flash_skins/`); they
-  load by another path.
-- It patches `scripts/spritesheets.js`, by its obfuscated names. A game update changes them:
-  the hook then reports `not loaded` and the game plays with stock pictures. All 17 of its
-  patches match game build `v1769098419`.
-- It sets `module.exports.multiplayer = true`, so it also runs in online matches. In Sad
-  Burst 2 (`client_sadburst`) the loader sends a hash of its scripts with the login, so a
-  hook that patches a script changes that hash ([hooks](../features/hooks.md)).
+Not in the repository yet. The names they patch `scripts/spritesheets.js` by (the sprite
+sheet loader and the sky loader) are found by find-names
+([find-names](find-names.md#sprite-sheets-the-high-resolution-hooks)), so a hook can use
+them. Until then, a replacement picture must keep the stock size.
 
 ## Where the folders are
 
