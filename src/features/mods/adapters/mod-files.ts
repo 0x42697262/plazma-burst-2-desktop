@@ -7,8 +7,11 @@ export type ModFiles = ReturnType<typeof createModFiles>;
 export function createModFiles({ dir, categories }: { dir: string; categories: readonly string[] }) {
   const folderOf = (category: string): string => path.join(dir, category);
 
-  async function ensureFolders(): Promise<void> {
+  async function ensureFolders(): Promise<boolean> {
+    const hasRoot = await fs.stat(dir).then((stats) => stats.isDirectory(), () => false);
+    if (!hasRoot) return false;
     for (const category of categories) await fs.mkdir(folderOf(category), { recursive: true });
+    return true;
   }
 
   async function entriesOf(category: string): Promise<string[]> {
@@ -20,8 +23,12 @@ export function createModFiles({ dir, categories }: { dir: string; categories: r
     }
   }
 
-  async function read(category: string, entry: string): Promise<Buffer> {
+  async function read(category: string, entry: string): Promise<Uint8Array<ArrayBuffer>> {
     return fs.readFile(path.join(folderOf(category), entry));
+  }
+
+  async function sizeOf(category: string, entry: string): Promise<number> {
+    return (await fs.stat(path.join(folderOf(category), entry))).size;
   }
 
   async function countByCategory(): Promise<Readonly<Record<string, number>>> {
@@ -30,5 +37,5 @@ export function createModFiles({ dir, categories }: { dir: string; categories: r
     return counts;
   }
 
-  return { dir, ensureFolders, entriesOf, read, countByCategory };
+  return { dir, ensureFolders, entriesOf, read, sizeOf, countByCategory };
 }

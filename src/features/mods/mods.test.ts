@@ -113,6 +113,31 @@ test('an ogg mod replaces a request for an mp3, and a png replaces a sprite shee
   }
 });
 
+test('a mod file larger than the limit is not served: the game keeps its own file and the terminal says why, once', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pb2-mods-'));
+  const messages: string[] = [];
+  try {
+    const files = createModFiles({ dir, categories: MOD_CATEGORIES });
+    const interceptor = modsInterceptor({
+      host: HOST, gamePrefix: PREFIX, files, serveMod: createModServer({ files, rules: MOD_RULES, maxBytes: 4 }), folderLabel: 'mods',
+      info: (message) => messages.push(message), warn: (message) => messages.push(message),
+    });
+    fs.mkdirSync(path.join(dir, MOD_CATEGORY.sounds), { recursive: true });
+    fs.writeFileSync(path.join(dir, MOD_CATEGORY.sounds, 'main_song.mp3'), 'too big');
+    fs.writeFileSync(path.join(dir, MOD_CATEGORY.sounds, 'body0.mp3'), 'tiny');
+    const get = (gamePath: string) => {
+      const url = new URL(urlOf(gamePath));
+      return interceptor(new Request(url), url, {});
+    };
+    assert.equal(await get('flash_export/sounds/main_song.mp3'), null);
+    assert.equal(await get('flash_export/sounds/main_song.mp3'), null);
+    assert.equal(await (await get('flash_export/sounds/body0.mp3'))?.text(), 'tiny');
+    assert.equal(messages.filter((message) => /main_song\.mp3 is larger than/.test(message)).length, 1);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('scripts are never replaced, whatever is in the mods folder', async () => {
   const mods = setup();
   try {
@@ -162,7 +187,7 @@ test('a symbolic link in the mods folder is not served', async () => {
   }
 });
 
-test('the first game request creates the category folders and says what it found, once', async () => {
+test('the first game request fills an existing mods folder with the category folders and says what it found, once', async () => {
   const mods = setup();
   try {
     fs.mkdirSync(path.join(mods.dir, MOD_CATEGORY.sounds), { recursive: true });
@@ -174,6 +199,25 @@ test('the first game request creates the category folders and says what it found
     assert.deepEqual(mods.messages, ['Mods: 2 files in mods (sounds 2)']);
   } finally {
     mods.clean();
+  }
+});
+
+test('with no mods folder, as in an installed app that did not make one, nothing is created and nothing is served', async () => {
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'pb2-mods-'));
+  const dir = path.join(parent, 'mods');
+  const messages: string[] = [];
+  try {
+    const files = createModFiles({ dir, categories: MOD_CATEGORIES });
+    const interceptor = modsInterceptor({
+      host: HOST, gamePrefix: PREFIX, files, serveMod: createModServer({ files, rules: MOD_RULES }), folderLabel: 'mods',
+      info: (message) => messages.push(message), warn: (message) => messages.push(message),
+    });
+    const url = new URL(urlOf('flash_export/sounds/main_song.mp3'));
+    assert.equal(await interceptor(new Request(url), url, {}), null);
+    assert.equal(fs.existsSync(dir), false);
+    assert.deepEqual(messages, []);
+  } finally {
+    fs.rmSync(parent, { recursive: true, force: true });
   }
 });
 

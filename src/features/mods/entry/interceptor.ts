@@ -2,8 +2,9 @@ import { HTTP_METHOD, NO_STORE, STATUS } from '#wrapper/http/keys.ts';
 import type { Interceptor } from '#wrapper/feature-types.ts';
 import { CACHE_HEADER, CONTENT_TYPE_HEADER, COUNT_SEPARATOR, NAME_SEPARATOR } from '../keys.ts';
 import { TEXT } from '../text.ts';
+import { BYTES_PER_MEGABYTE } from '../constants.ts';
 import type { ModFiles } from '../adapters/mod-files.ts';
-import type { createModServer } from '../services/serve-mod.ts';
+import { isSkipped, type createModServer } from '../services/serve-mod.ts';
 
 export type ModsInterceptorDeps = Readonly<{
   host: string;
@@ -22,7 +23,7 @@ export function modsInterceptor({ host, gamePrefix, files, serveMod, folderLabel
   async function prepare(): Promise<void> {
     isPrepared = true;
     try {
-      await files.ensureFolders();
+      if (!await files.ensureFolders()) return;
     } catch (error) {
       warn(TEXT.notCreated(folderLabel, (error as Error).message));
       return;
@@ -50,11 +51,14 @@ export function modsInterceptor({ host, gamePrefix, files, serveMod, folderLabel
     try {
       const served = await serveMod(gamePath);
       if (!served) return null;
-      if (!announced.has(gamePath)) {
-        announced.add(gamePath);
-        info(TEXT.served(served.category, gamePath, served.modFile));
+      const isFirstTime = !announced.has(gamePath);
+      announced.add(gamePath);
+      if (isSkipped(served)) {
+        if (isFirstTime) warn(TEXT.tooLarge(served.category, served.modFile, served.tooLarge / BYTES_PER_MEGABYTE));
+        return null;
       }
-      return new Response(new Uint8Array(served.data), { status: STATUS.ok, headers: { [CONTENT_TYPE_HEADER]: served.contentType, [CACHE_HEADER]: NO_STORE } });
+      if (isFirstTime) info(TEXT.served(served.category, gamePath, served.modFile));
+      return new Response(served.data, { status: STATUS.ok, headers: { [CONTENT_TYPE_HEADER]: served.contentType, [CACHE_HEADER]: NO_STORE } });
     } catch (error) {
       warn(TEXT.notRead(gamePath, (error as Error).message));
       return null;

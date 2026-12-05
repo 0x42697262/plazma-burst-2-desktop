@@ -59,3 +59,6 @@ export const MOD_RULES: readonly ModRule[] = Object.freeze([
   Object.freeze({ category: MOD_CATEGORY.interface, gamePrefix: GAME_FOLDER.sheets, fileName: sheetsNamed('icons', 'cursor_and_barrels'), extensions: EXTENSIONS.image }),
   Object.freeze({ category: MOD_CATEGORY.interface, gamePrefix: GAME_FOLDER.loadIcons, fileName: sheetsNamed('guns'), extensions: EXTENSIONS.image }),
 ]);
+export const BYTES_PER_MEGABYTE = 1024 * 1024;
+export const MAX_MOD_MEGABYTES = 64;
+export const MAX_MOD_BYTES = MAX_MOD_MEGABYTES * BYTES_PER_MEGABYTE;
