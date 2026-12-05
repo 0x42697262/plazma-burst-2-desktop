@@ -16,7 +16,6 @@ export const SCRIPT_SOURCE = /<script\b[^>]*?\s+src\s*=\s*(?:"([^"]+)"|'([^']+)'
 export const SCRIPT_URL_SUFFIX = /[?#]/;
 export const ABSOLUTE_SCRIPT_PATH = /^(?:[a-z][a-z0-9+.-]*:|[/\\])/i;
 export const UNSAFE_SCRIPT_PATH = /[\\?#:]|^\.\.(?:\/|$)/;
-export const SCRIPT_CONTROL_CODE_MAX = 0x1f;
 export const MODULE_SCRIPT_REFERENCE = /["'\x60](\.\.?\/[\w./-]+\.js(?:[?#][^"'\x60]*)?)["'\x60]/g;
 export const PARENT_FOLDER = '..';
 export const SCRIPT_TAG_START = /<script\b/i;

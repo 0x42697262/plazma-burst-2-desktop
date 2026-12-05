@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { CATALOG } from '#shared/features/catalog.ts';
-import { DIAGNOSTIC_FIELDS, EVERY_FEATURE, USER_FOLDERS } from '#shared/editions/keys.ts';
-import { FEATURE, type FeatureId } from '#shared/features/keys.ts';
+import { DIAGNOSTIC_FIELDS, EVERY_FEATURE, USER_FOLDER } from '#shared/editions/keys.ts';
+import { FEATURE } from '#shared/features/keys.ts';
 import type { Edition } from '#shared/editions/types.ts';
 import { EDITIONS_DIR, REPO_ROOT } from '#kernel/config/paths.ts';
 import { resolveEdition, type EditionList } from '#kernel/editions/resolve.ts';
@@ -20,7 +20,7 @@ const editionFileSchema = z.object({
   features: z.union([z.literal(EVERY_FEATURE), z.array(z.string())]),
   obfuscate: z.boolean().optional(),
   devtools: z.boolean().optional(),
-  userFolder: z.enum(USER_FOLDERS as readonly [string, ...string[]]).optional(),
+  userFolder: z.enum([USER_FOLDER.perUser, USER_FOLDER.besideExe]).optional(),
   createFolders: z.array(z.string().regex(FOLDER_NAME_PATTERN)).optional(),
   diagnostics: z.object({
     hidden: z.boolean().optional(),
@@ -56,8 +56,8 @@ export function readEdition(name: string, folder: string = EDITIONS_DIR): BuiltE
     throw new Error(TEXT.editionUnreadable(shown, (error as Error).message), { cause: error });
   }
   if (parsed.name !== name) throw new Error(TEXT.nameMismatch(shown, parsed.name));
-  const built = withFeatures({ name: parsed.name, title: parsed.title, appId: parsed.appId, ...(parsed.diagnostics ? { diagnostics: withoutUnset(parsed.diagnostics) } : {}), ...(parsed.devtools === undefined ? {} : { devtools: parsed.devtools }), ...withoutUnset({ userFolder: parsed.userFolder as Edition['userFolder'], createFolders: parsed.createFolders }) }, parsed.features, parsed.defaults, parsed.obfuscate === true);
-  const has = (feature: string): boolean => built.edition.features === null || built.edition.features.includes(feature as FeatureId);
+  const built = withFeatures({ name: parsed.name, title: parsed.title, appId: parsed.appId, ...(parsed.diagnostics ? { diagnostics: withoutUnset(parsed.diagnostics) } : {}), ...(parsed.devtools === undefined ? {} : { devtools: parsed.devtools }), ...withoutUnset({ userFolder: parsed.userFolder, createFolders: parsed.createFolders }) }, parsed.features, parsed.defaults, parsed.obfuscate === true);
+  const has = (feature: string): boolean => built.edition.features === null || built.edition.features.some((listed) => listed === feature);
   const unmet = [
     ...(parsed.diagnostics && !has(FEATURE.diagnostics) ? [{ feature: FEATURE.diagnostics, problem: TEXT.diagnosticsNeedsFeature }] : []),
     ...(parsed.createFolders && !has(FEATURE.userFolders) ? [{ feature: FEATURE.userFolders, problem: TEXT.foldersNeedFeature }] : []),

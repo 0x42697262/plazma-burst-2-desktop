@@ -1,5 +1,6 @@
 import path from 'node:path';
-import { ABSOLUTE_SCRIPT_PATH, HOOK_EXTENSION, MODULE_SCRIPT_REFERENCE, SCRIPT_CONTROL_CODE_MAX, SCRIPT_SOURCE, SCRIPT_URL_SUFFIX, UNSAFE_SCRIPT_PATH } from '../keys.ts';
+import { ABSOLUTE_SCRIPT_PATH, HOOK_EXTENSION, MODULE_SCRIPT_REFERENCE, SCRIPT_SOURCE, SCRIPT_URL_SUFFIX, UNSAFE_SCRIPT_PATH } from '../keys.ts';
+import { SCRIPT_CONTROL_CODE_MAX } from '../constants.ts';
 
 export function scriptPath(reference: string): string | null {
   const raw = reference.trim().split(SCRIPT_URL_SUFFIX, 1)[0] ?? '';
