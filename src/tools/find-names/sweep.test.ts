@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { SWEEP_NAME_KEYS, SWEEP_NATIVE_INPUT_KEYS } from '#shared/clients/keys.ts';
+import { SWEEP_NAME_KEYS } from '#shared/names/keys.ts';
 import { FILES, findNames as findOfficialNames } from './find-names.ts';
 import { findNames as findSadburstNames } from './sadburst.ts';
 
@@ -11,7 +11,6 @@ const officialSource = `
   if($command=="god") { $players[$local].hmax*=100000; }
   $dt=($elapsed/(1000/$rate)+$dt*3)/4;
   $otherDt=($elapsed/(1000/30)+$otherDt*3)/4;
-  function $nativeUpdate($arg){var i; for(i=0;i<$count;i++) if($players[i].io) { if(i==$local) $factor=$dt; else $factor=$otherDt; }}
   $settings("framerate",3,\`$frameChanged\`);
   $settings("lite_phys",false,\`$physicsChanged\`);
   if(b["#mark"]==="gamescale") { $zoomChanged=parseFloat(b["#forteam"])/100; }
@@ -25,7 +24,6 @@ const officialSource = `
 const sadburstSource = `
   ($command=="god")&&($actors[$local].hmax*=1e5,$actors[$local].hea=1);
   $dtNew=($elapsed/(1e3/$rate)+$dtNew*3)/4,$other=($elapsed/(1e3/30)+$other*3)/4;
-  function $чары($){var c;for(c=0;c<$count;c++)if($actors[c].io)if(c==$local?$factor=$dtNew:$factor=$other,true){}}
   $cfg("framerate",3,"$фпс"),$cfg("lite_phys",!1,"$физика");
   if(p["#mark"]==="gamescale"&&($зум=parseFloat(p["#forteam"])/100,$зум<.01));
   $.keyCode===88&&($икс=!0),($.keyCode===65||$.keyCode===37)&&($лево=!0),($.keyCode===68||$.keyCode===39)&&($право=!0);
@@ -34,14 +32,12 @@ const sadburstSource = `
 const officialExpected = {
   charAimX: 'targetXChanged', charAimY: 'targetYChanged', fpsChoice: '$frameChanged', lowPhysics: '$physicsChanged',
   zoom: '$zoomChanged', ragdollKey: '$ragChanged', mouseHeld: '$fireChanged', keyLeft: '$leftChanged', keyRight: '$rightChanged',
-  aimPointerX: '$pointerX', aimPointerY: '$pointerY', updateCharacters: '$nativeUpdate',
 };
 const sadburstExpected = {
   charAimX: '$прицелX', charAimY: '$прицелY', fpsChoice: '$фпс', lowPhysics: '$физика',
   zoom: '$зум', ragdollKey: '$икс', mouseHeld: '$мышь', keyLeft: '$лево', keyRight: '$право',
-  aimPointerX: '$cursorX', aimPointerY: '$cursorY', updateCharacters: '$чары',
 };
-const keys = [...SWEEP_NAME_KEYS, ...SWEEP_NATIVE_INPUT_KEYS];
+const keys = [...SWEEP_NAME_KEYS];
 
 function withGame(files: Record<string, string>, check: (dir: string) => void): void {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pb2-sweep-'));
@@ -89,5 +85,17 @@ test('sweep does not accept a stale name merely because it appears in a new clie
   withGame(sadburstFiles(Object.values(officialExpected).join(';')), (dir) => {
     const result = findSadburstNames(dir, [{ label: 'old client', names: officialExpected }]);
     for (const key of keys) assert.ok(result.missing.includes(key), key);
+  });
+});
+
+test('sweep finds the X, left and right keys where Sad Burst sets them by PB2Action, not by key code', () => {
+  const byAction = sadburstSource.replace(
+    '$.keyCode===88&&($икс=!0),($.keyCode===65||$.keyCode===37)&&($лево=!0),($.keyCode===68||$.keyCode===39)&&($право=!0);',
+    '$нажато($,PB2Action.FALL)&&($икс=!0),$нажато($,PB2Action.MOVE_LEFT)&&($лево=!0),$нажато($,PB2Action.MOVE_RIGHT)&&($право=!0);',
+  );
+  assert.notEqual(byAction, sadburstSource);
+  withGame(sadburstFiles(byAction), (dir) => {
+    const result = findSadburstNames(dir, []);
+    for (const key of ['ragdollKey', 'keyLeft', 'keyRight'] as const) assert.equal(result.found[key], sadburstExpected[key], key);
   });
 });

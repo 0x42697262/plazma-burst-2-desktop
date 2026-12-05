@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { CLIENTS, type GameClient } from '#kernel/config/clients.ts';
-import { SWEEP_NAME_KEYS, SWEEP_NATIVE_INPUT_KEYS } from '#shared/clients/keys.ts';
+import { SWEEP_NAME_KEYS } from '#shared/names/keys.ts';
 import { MANIFEST, type Manifest } from '../fetch-game/sadburst.ts';
 import { MAX_PASSES, RULES, type Rule } from './constants.ts';
 import { FALSE_WORD, IGNORED_KEY, LINE_END, MINIFIED_BOOLEAN, MINIFIED_TRUE, SCRIPT_SEPARATOR, TRUE_WORD, wholeNamePattern, NAMES_FILE_RUN, namesFileRunFor, NAMES_OBJECT_START, STRINGS_FILE, TEXT_ENCODING } from './keys.ts';
@@ -10,7 +10,7 @@ import { TEXT } from './text.ts';
 import { decode, escapeRe, expectedKeys, gameVersion, matchRule, render, findNames as findOfficialNames, stringsOf, type NameInfo } from './find-names.ts';
 
 export const NOT_IN_CLIENT = TEXT.notInClient;
-const patternOnlyNames = new Set<string>([...SWEEP_NAME_KEYS, ...SWEEP_NATIVE_INPUT_KEYS]);
+const patternOnlyNames = new Set<string>(SWEEP_NAME_KEYS);
 
 type NameSource = { label: string; names: Record<string, unknown> };
 export type SadburstNames = {

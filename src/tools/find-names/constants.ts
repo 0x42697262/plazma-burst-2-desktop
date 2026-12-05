@@ -1,3 +1,5 @@
+import { KEY_ACTION } from './keys.ts';
+
 export const FILES = Object.freeze({
   frame1: 'scripts/frame1.js',
   frame2: 'scripts/frame2.js',
@@ -17,9 +19,10 @@ export type FileKey = keyof typeof FILES;
 export type Rule = Readonly<{ file: FileKey; keys: readonly string[]; what: readonly (string | null)[]; re: string }>;
 export type Check = Readonly<{ file: FileKey; what: string; re: string }>;
 
-const keyDownPattern = (...codes: readonly number[]): string => {
+const keyDownPattern = (action: string, ...codes: readonly number[]): string => {
   const condition = codes.map((code) => String.raw`[$\w]+\.keyCode===${code}`).join(String.raw`\|\|`);
-  return String.raw`(?:if\(${condition}\)\s*\{?\s*|(?:\(${condition}\)|${condition})&&\()⟨ID⟩=true(?=[;,)]|\s)`;
+  const byAction = String.raw`⟨_⟩\([^,()]+,PB2Action\.${action}\)`;
+  return String.raw`(?:if\(${condition}\)\s*\{?\s*|(?:\(${condition}\)|${condition}|${byAction})&&\()⟨ID⟩=true(?=[;,)]|\s)`;
 };
 
 export const RULES: readonly Rule[] = Object.freeze([
@@ -368,26 +371,23 @@ export const RULES: readonly Rule[] = Object.freeze([
   { file: 'frame2', keys: ['mapId'], what: ['ID of the map loaded last (campaign "c31a" or a custom map ID)'],
     re: String.raw`⟨_⟩=str;\s*⟨ID⟩=str;\s*⟨_⟩\.visible=true;\s*⟨_⟩\.⟨_⟩\.gotoAndPlay\(1\);\s*if\(⟨_⟩\[⟨_⟩\]!=undefined\)` },
   { file: 'frame2', keys: ['ragdollKey'], what: ['ragdoll key held (X): your body goes limp while it is true'],
-    re: keyDownPattern(88) },
-  { file: 'frame2', keys: ['charAimX', 'aimPointerX', 'charAimY', 'aimPointerY', 'mouseHeld'], what: [
-    'character property: aim X in world coordinates', 'game pointer X in screen coordinates, used by character input',
-    'character property: aim Y in world coordinates', 'game pointer Y in screen coordinates, used by character input',
+    re: keyDownPattern(KEY_ACTION.fall, 88) },
+  { file: 'frame2', keys: ['charAimX', '_', 'charAimY', '_', 'mouseHeld'], what: [
+    'character property: aim X in world coordinates', null, 'character property: aim Y in world coordinates', null,
     'left mouse button held over the game: fires your gun or swings your swords'],
     re: String.raw`mc(?:\["|\.)⟨PROP⟩(?:"\])?=\(⟨ID⟩-game\["x"\]\)\/⟨zoom⟩[;,]\s*mc(?:\["|\.)⟨PROP⟩(?:"\])?=\(⟨ID⟩-game\["y"\]\)\/⟨zoom⟩(?:;\s*if\(|,)⟨ID⟩&&⟨_⟩===⟨_⟩\.⟨_⟩` },
-  { file: 'frame2', keys: ['updateCharacters'], what: ['function: updates local and remote characters and consumes player pointer and key input before camera rendering'],
-    re: String.raw`function ⟨ID⟩\([^()]*\)\s*\{\s*var [$\w]+;\s*for\([$\w]+=0;[$\w]+<⟨_⟩;[$\w]+\+\+\)\s*if\(⟨chars⟩\[[$\w]+\]\.io\)\s*(?:\{\s*)?if\([$\w]+==⟨me⟩(?:\)\s*|\?)⟨_⟩=⟨playerDt⟩[;:]` },
   { file: 'frame2', keys: ['charFiring'], what: ['character property: fire held (the mouse for your character, the state message for the others)'],
     re: String.raw`⟨mouseHeld⟩&&⟨_⟩===⟨_⟩\.⟨_⟩(?:\)\s*\{\s*if\(|\?\()mc\.⟨ID⟩==false` },
   { file: 'frame2', keys: ['charLimp'], what: ['character property: limp (X held: the ragdoll key for your character, the state message for the others)'],
     re: String.raw`[$\w]+===⟨me⟩(?:\)\s*\{\s*|&&\()mc\.⟨ID⟩=⟨ragdollKey⟩[;)]` },
   { file: 'frame2', keys: ['keyUp'], what: ['jump key held'],
-    re: keyDownPattern(87, 38, 32) },
+    re: keyDownPattern(KEY_ACTION.jump, 87, 38, 32) },
   { file: 'frame2', keys: ['keyLeft'], what: ['move left key held (A or left arrow)'],
-    re: keyDownPattern(65, 37) },
+    re: keyDownPattern(KEY_ACTION.left, 65, 37) },
   { file: 'frame2', keys: ['keyRight'], what: ['move right key held (D or right arrow)'],
-    re: keyDownPattern(68, 39) },
+    re: keyDownPattern(KEY_ACTION.right, 68, 39) },
   { file: 'frame2', keys: ['keyDown'], what: ['crouch key held'],
-    re: keyDownPattern(83, 40) },
+    re: keyDownPattern(KEY_ACTION.crouch, 83, 40) },
   { file: 'frame2', keys: ['mp'], what: ['true in a multiplayer match'],
     re: String.raw`if\(!⟨ID⟩\|\|⟨_⟩==="bot 1"\|\|⟨_⟩==="bot 0"\)` },
   { file: 'frame2', keys: ['chatTyping'], what: ['in-game chat input is open'],

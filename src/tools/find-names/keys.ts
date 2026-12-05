@@ -31,3 +31,4 @@ export const TRUE_WORD = 'true';
 export const FALSE_WORD = 'false';
 export const SCRIPT_SEPARATOR = '\n;\n';
 export const wholeNamePattern = (escapedName: string): RegExp => new RegExp(`(^|[^${ID_CHARS}$])${escapedName}(?![${ID_CHARS}$])`);
+export const KEY_ACTION = Object.freeze({ fall: 'FALL', jump: 'JUMP', left: 'MOVE_LEFT', right: 'MOVE_RIGHT', crouch: 'CROUCH' });
