@@ -61,6 +61,19 @@ test('every game file kind maps to one category, and nothing else is claimed', (
   assert.equal(category('flash_export/sounds/sub/x.mp3'), null);
 });
 
+test('a request for a data file under a media folder is not claimed, so manifest.json stays the game\'s', async () => {
+  const category = (gamePath: string) => targetOf(gamePath, MOD_RULES)?.category ?? null;
+  assert.equal(category('flash_export/flash_skins/manifest.json'), null);
+  assert.equal(category('flash_export/images/index.html'), null);
+  assert.equal(category('flash_export/sounds/list.txt'), null);
+  assert.equal(category('flash_export/flash_skins/151.PNG'), MOD_CATEGORY.skins);
+  const { put, get, clean } = setup();
+  try {
+    put(MOD_CATEGORY.skins, 'manifest.png', 'picture');
+    assert.equal(await get('flash_export/flash_skins/manifest.json'), null);
+  } finally { clean(); }
+});
+
 test('a mod file matches by name without caring about case, and prefers the same extension', () => {
   const target = targetOf('flash_export/sounds/main_song.mp3', MOD_RULES)!;
   assert.equal(pickModFile(['Main_Song.MP3'], target), 'Main_Song.MP3');

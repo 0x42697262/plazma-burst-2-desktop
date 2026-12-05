@@ -38,7 +38,7 @@ more line there.
 ## How a file is matched
 
 - **By name, not by extension.** `mods/sounds/body0.ogg` replaces `body0.mp3`. If several files share a name, the one with the extension the game asked for wins. Names are compared without regard to case.
-- **Allowed types.** Sounds: mp3, ogg, wav, flac, m4a. Pictures: png, jpg, jpeg, webp. Fonts: ttf, otf, woff, woff2. Any other file in `mods/` is ignored.
+- **Allowed types.** Sounds: mp3, ogg, wav, flac, m4a. Pictures: png, jpg, jpeg, webp. Fonts: ttf, otf, woff, woff2. Any other file in `mods/` is ignored. Only a request for one of these types is replaced: the game's data files next to them, such as Sad Burst 2's `flash_export/flash_skins/manifest.json`, always come from the game.
 - **Sprite sheets keep their layout.** `skins.png`, `guns.png` and the other sheets are cut into frames by a data file the game keeps (`flash_export/skins.js`, …). A replacement sheet must have the same size and put every frame where the original does, or the game cuts the wrong pieces. Edit the original sheet in place; do not repack it.
 - **Folders inside a kind are not searched.** Put files straight into `mods/<kind>/`.
 - **Symbolic links are skipped.**

@@ -1,4 +1,5 @@
 import type { ModRule } from './domain/types.ts';
+import { GAME_FOLDER } from './paths.ts';
 
 export const MOD_CATEGORY = Object.freeze({
   skins: 'skins',
@@ -39,23 +40,22 @@ export const CONTENT_TYPE_BY_EXTENSION: Readonly<Record<string, string>> = Objec
 });
 
 const ANY_FILE = /^.+$/;
-const SHEET_FOLDER = 'flash_export/';
 const sheetsNamed = (...names: string[]): RegExp => new RegExp(`^(${names.join('|')})\\.png$`);
 
 export const MOD_RULES: readonly ModRule[] = Object.freeze([
-  { category: MOD_CATEGORY.sounds, gamePrefix: 'flash_export/sounds/', fileName: ANY_FILE, extensions: EXTENSIONS.audio },
-  { category: MOD_CATEGORY.sounds, gamePrefix: 'audio_overrides/', fileName: ANY_FILE, extensions: EXTENSIONS.audio },
-  { category: MOD_CATEGORY.sky, gamePrefix: 'flash_export/sky/', fileName: ANY_FILE, extensions: EXTENSIONS.image },
-  { category: MOD_CATEGORY.images, gamePrefix: 'flash_export/images/', fileName: ANY_FILE, extensions: EXTENSIONS.image },
-  { category: MOD_CATEGORY.menu, gamePrefix: 'bitmap_overrides/', fileName: ANY_FILE, extensions: EXTENSIONS.image },
-  { category: MOD_CATEGORY.menu, gamePrefix: 'loading_screen/', fileName: ANY_FILE, extensions: EXTENSIONS.image },
-  { category: MOD_CATEGORY.fonts, gamePrefix: 'fonts/', fileName: ANY_FILE, extensions: EXTENSIONS.font },
-  { category: MOD_CATEGORY.skins, gamePrefix: 'flash_export/flash_skins/', fileName: ANY_FILE, extensions: EXTENSIONS.image },
-  { category: MOD_CATEGORY.skins, gamePrefix: SHEET_FOLDER, fileName: sheetsNamed('skins'), extensions: EXTENSIONS.image },
-  { category: MOD_CATEGORY.guns, gamePrefix: SHEET_FOLDER, fileName: sheetsNamed('guns', 'fanart_guns'), extensions: EXTENSIONS.image },
-  { category: MOD_CATEGORY.decorations, gamePrefix: SHEET_FOLDER, fileName: sheetsNamed('decorations', 'decorations_animations'), extensions: EXTENSIONS.image },
-  { category: MOD_CATEGORY.effects, gamePrefix: SHEET_FOLDER, fileName: sheetsNamed('effects', 'projectiles'), extensions: EXTENSIONS.image },
-  { category: MOD_CATEGORY.vehicles, gamePrefix: SHEET_FOLDER, fileName: sheetsNamed('vehicles', 'falkok_ship'), extensions: EXTENSIONS.image },
-  { category: MOD_CATEGORY.interface, gamePrefix: SHEET_FOLDER, fileName: sheetsNamed('icons', 'cursor_and_barrels'), extensions: EXTENSIONS.image },
-  { category: MOD_CATEGORY.interface, gamePrefix: 'loadicons/', fileName: sheetsNamed('guns'), extensions: EXTENSIONS.image },
+  Object.freeze({ category: MOD_CATEGORY.sounds, gamePrefix: GAME_FOLDER.sounds, fileName: ANY_FILE, extensions: EXTENSIONS.audio }),
+  Object.freeze({ category: MOD_CATEGORY.sounds, gamePrefix: GAME_FOLDER.audioOverrides, fileName: ANY_FILE, extensions: EXTENSIONS.audio }),
+  Object.freeze({ category: MOD_CATEGORY.sky, gamePrefix: GAME_FOLDER.sky, fileName: ANY_FILE, extensions: EXTENSIONS.image }),
+  Object.freeze({ category: MOD_CATEGORY.images, gamePrefix: GAME_FOLDER.images, fileName: ANY_FILE, extensions: EXTENSIONS.image }),
+  Object.freeze({ category: MOD_CATEGORY.menu, gamePrefix: GAME_FOLDER.bitmapOverrides, fileName: ANY_FILE, extensions: EXTENSIONS.image }),
+  Object.freeze({ category: MOD_CATEGORY.menu, gamePrefix: GAME_FOLDER.loadingScreen, fileName: ANY_FILE, extensions: EXTENSIONS.image }),
+  Object.freeze({ category: MOD_CATEGORY.fonts, gamePrefix: GAME_FOLDER.fonts, fileName: ANY_FILE, extensions: EXTENSIONS.font }),
+  Object.freeze({ category: MOD_CATEGORY.skins, gamePrefix: GAME_FOLDER.flashSkins, fileName: ANY_FILE, extensions: EXTENSIONS.image }),
+  Object.freeze({ category: MOD_CATEGORY.skins, gamePrefix: GAME_FOLDER.sheets, fileName: sheetsNamed('skins'), extensions: EXTENSIONS.image }),
+  Object.freeze({ category: MOD_CATEGORY.guns, gamePrefix: GAME_FOLDER.sheets, fileName: sheetsNamed('guns', 'fanart_guns'), extensions: EXTENSIONS.image }),
+  Object.freeze({ category: MOD_CATEGORY.decorations, gamePrefix: GAME_FOLDER.sheets, fileName: sheetsNamed('decorations', 'decorations_animations'), extensions: EXTENSIONS.image }),
+  Object.freeze({ category: MOD_CATEGORY.effects, gamePrefix: GAME_FOLDER.sheets, fileName: sheetsNamed('effects', 'projectiles'), extensions: EXTENSIONS.image }),
+  Object.freeze({ category: MOD_CATEGORY.vehicles, gamePrefix: GAME_FOLDER.sheets, fileName: sheetsNamed('vehicles', 'falkok_ship'), extensions: EXTENSIONS.image }),
+  Object.freeze({ category: MOD_CATEGORY.interface, gamePrefix: GAME_FOLDER.sheets, fileName: sheetsNamed('icons', 'cursor_and_barrels'), extensions: EXTENSIONS.image }),
+  Object.freeze({ category: MOD_CATEGORY.interface, gamePrefix: GAME_FOLDER.loadIcons, fileName: sheetsNamed('guns'), extensions: EXTENSIONS.image }),
 ]);
