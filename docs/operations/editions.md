@@ -231,7 +231,8 @@ to Electron's per-user folder for the app, which differs per edition's title.
 
 `"userFolder": "beside-exe"` puts them next to the program instead: the folder of the
 portable Windows `.exe` (`PORTABLE_EXECUTABLE_DIR`), of the Linux `.AppImage` file
-(`APPIMAGE`), or of the program itself. Only `app.isPackaged` changes; from the repository
+(`APPIMAGE`, trusted only while the program runs from inside `APPDIR`, so a copy started
+by another AppImage does not inherit that one's folder), or of the program itself. Only `app.isPackaged` changes; from the repository
 it is still the repository. An edition like that is released for Windows as the portable
 `.exe` only, because an uninstaller would delete the folder. The
 [modder edition](modder-edition.md) is one.

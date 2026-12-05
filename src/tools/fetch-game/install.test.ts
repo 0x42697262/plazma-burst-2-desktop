@@ -54,3 +54,18 @@ test('an empty game folder, such as one an app made for you, is replaced and lea
     run.clean();
   }
 });
+
+test('a game folder that is a link to an empty folder is moved aside like a full one, never removed through the link', () => {
+  const run = setup();
+  try {
+    const target = path.join(run.parent, 'elsewhere');
+    fs.mkdirSync(target);
+    fs.symlinkSync(target, run.out);
+    installFolder({ staging: run.staging, out: run.out, say: run.say });
+    assert.equal(fs.readFileSync(path.join(run.out, 'index.html'), 'utf8'), 'new');
+    assert.ok(fs.lstatSync(path.join(run.parent, 'game.previous')).isSymbolicLink());
+    assert.ok(fs.existsSync(target));
+  } finally {
+    run.clean();
+  }
+});

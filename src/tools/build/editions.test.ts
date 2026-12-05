@@ -190,6 +190,7 @@ test('the modder edition has hooks, mods and its six folders beside the exe, and
   };
   const beside = await mainOf(modder.edition);
   assert.ok(beside.includes('PORTABLE_EXECUTABLE_DIR') && beside.includes('APPIMAGE'));
+  assert.ok(beside.includes('APPDIR'), 'an APPIMAGE inherited from another AppImage is not trusted');
   assert.equal(beside.includes('userData'), false);
   const perUser = await mainOf(readEdition('player').edition);
   assert.ok(perUser.includes('userData'));
