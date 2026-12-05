@@ -34,6 +34,16 @@ export const PACKAGED_ROOT_MODULE = [
   "export const APP_ROOT = path.join(__dirname, '..', '..');",
   'export const USER_ROOT = app.isPackaged ? app.getPath(\'userData\') : APP_ROOT;',
 ].join('\n');
+export const PORTABLE_DIRECTORY_VARIABLE = 'PORTABLE_EXECUTABLE_DIR';
+export const APPIMAGE_VARIABLE = 'APPIMAGE';
+export const BESIDE_EXE_ROOT_MODULE = [
+  "import path from 'node:path';",
+  "import { app } from 'electron';",
+  "export const APP_ROOT = path.join(__dirname, '..', '..');",
+  `const exeFolder = process.env.${PORTABLE_DIRECTORY_VARIABLE} ?? path.dirname(process.env.${APPIMAGE_VARIABLE} ?? process.execPath);`,
+  'export const USER_ROOT = app.isPackaged ? exeFolder : APP_ROOT;',
+].join('\n');
+export const FOLDER_NAME_PATTERN = /^(?!\.{1,2}$)[A-Za-z0-9._-]+$/;
 export const WRAPPER_ENTRY = 'src/wrapper/main.ts';
 export const BYTECODE_LOADER_ENTRY = 'src/wrapper/bytecode-main.ts';
 export const WRAPPER_BUNDLE_FILE = 'main.cjs';

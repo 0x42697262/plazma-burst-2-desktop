@@ -7,7 +7,7 @@ import { settings } from '#console/kernel/state/store.ts';
 import { FLY_COMMAND, SETTING, SWEEP_MODES } from '../../keys.ts';
 import { TEXT } from './text.ts';
 import { protectionHint } from '#console/kernel/ports/protection.ts';
-import { setSweeping, sweep } from './sweep.ts';
+import { requireSweepNames, setSweeping, sweep } from './sweep.ts';
 import { isInverse, isSweepReady, sweepRange } from './override.ts';
 
 const RUN_OPTIONS: readonly string[] = Object.freeze([FLY_COMMAND.on, FLY_COMMAND.off, FLY_COMMAND.toggle]);
@@ -22,6 +22,7 @@ function runSweep(option: string, mode: string): void {
     print(TEXT.stopped, COLOR.ok);
     return;
   }
+  requireSweepNames();
   if (settings.get(SETTING.fly) !== mode) setKey(SETTING.fly, mode);
   setSweeping(true);
   const range = sweepRange();

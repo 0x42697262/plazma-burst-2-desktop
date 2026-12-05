@@ -56,7 +56,7 @@ changes go through [hooks](hooks.md), which you write yourself.
 - The game decodes a whole sound into memory (`decodeAudioData`). The game's `main_song.mp3` is 2.5 MB. A 25-minute 320 kbps song decodes to about 580 MB, and the game loads it at start.
 - The mods are on your machine only. Other players see the game's own files, and the server does not know about them. A mod that changes how you see other players or the map (a bright sky, see-through skins) is your own choice; check a server's rules before you play on it.
 - All three clients share `mods/`: the file layout of the official game and both Sad Burst 2 clients is the same, so a mod for one works in the others.
-- The released editions `player` and `player-tp` do not include the feature (their lists in `editions/` leave it out); `dev` does. Add `"mods"` to an edition's `features` to ship it.
+- The editions `player`, `player-tp`, `diagnostics` and `modder` include the feature, and so does `dev`. Add `"mods"` to another edition's `features` to ship it there. In an installed app the `mods/` folder is in the app's user folder, or next to the program in the [modder edition](../operations/modder-edition.md).
 
 ## Turning it off
 

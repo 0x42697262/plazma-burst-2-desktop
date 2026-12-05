@@ -17,13 +17,13 @@ test('a held bind runs --on while the key is down and --off when it comes up, ev
   game.dispatch(null, 'keydown', { ...key('KeyT'), ctrlKey: true });
   assert.ok(game.run('get fly').includes('fly = sweep'), 'pressed: --on armed it');
   game.frame();
-  game.player.tarx = 7;
-  assert.notEqual(game.player.tarx, 7, 'sweeping while held');
+  game.player[names.charAimX] = 7;
+  assert.notEqual(game.player[names.charAimX], 7, 'sweeping while held');
   game.dispatch(null, 'keydown', { ...key('KeyT'), ctrlKey: true, repeat: true });
   game.dispatch(null, 'keyup', { ...key('KeyT'), ctrlKey: false });
   game.frame();
-  game.player.tarx = 7;
-  assert.equal(game.player.tarx, 7, 'let go: stopped, though ctrl came up first');
+  game.player[names.charAimX] = 7;
+  assert.equal(game.player[names.charAimX], 7, 'let go: stopped, though ctrl came up first');
   game.run('unbind ctrl+t; fly off');
 });
 

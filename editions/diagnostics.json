@@ -11,7 +11,7 @@
     "client_sadburst_erich5",
     "game_setup",
     "dev_console",
-    "console_core"
+    "console_core",
     "mods"
   ],
   "diagnostics": {

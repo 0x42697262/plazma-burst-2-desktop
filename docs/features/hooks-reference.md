@@ -181,7 +181,9 @@ update renames it.
 - The game's scripts must contain **exactly one** `function <name>(` for it: a function
   declaration, or a named function expression. Class methods, arrow functions, and
   `var x = function (` (an unnamed function) cannot be targets. Use `Script.patch` (§8) for those.
-- "The game's scripts" means every local `<script src="...">` in `game/index.html`.
+- "The game's scripts" means local scripts referenced by the active client's
+  `index.html` or `gamelogic/scripts-manifest.json`, and their referenced local JS
+  modules. Only readable files within the game folder are included.
 
 ### 6.3 `Game.method(object, name)`
 
@@ -223,10 +225,15 @@ Script.patch(file, find, replace, { count })
 
 | Argument | Meaning |
 |---|---|
-| `file` | A game script as listed in `game/index.html`, e.g. `'scripts/frame2.js'` |
+| `file` | A current game script from `Script.files()`, e.g. `'scripts/frame2.js'` |
 | `find` | A string (exact text) or a RegExp. Must not be empty |
 | `replace` | A string, used as is, or a function `(match, ...groups) => string` |
 | `count` | Optional. Default `1`. A whole number (exact match count), or `'all'` (at least one) |
+
+`Script.files()` returns the current build's discovered paths in both the dry run and
+the page. The paths are relative to the active game folder, with version query strings,
+fragments and leading `./` removed. This includes the manifest-loaded scripts in both
+Sad Burst clients; an outdated hashed filename is not silently redirected.
 
 - **Names:** `⟨name⟩` (U+27E8 and U+27E9) in `find`, `replace` or a RegExp's source becomes
   the obfuscated name from `names.js`. In a RegExp it is escaped. An unknown name is an error.
@@ -335,7 +342,7 @@ wrappers use ids from `1000000` up.
 | `no "function <x>(" in the game's scripts ...` | Wrong or outdated obfuscated name, or not a function declaration (§6.2) |
 | `"function <x>(" is declared N times (...)` | Ambiguous. Use `Script.patch` with surrounding text |
 | `Script.patch(...): found N times, expected M` | `find` doesn't match as often as `count` says. After a game update, fix the text |
-| `Script.patch: "<file>" is not one of the game's scripts ...` | Use the path from `game/index.html` |
+| `Script.patch: "<file>" is not one of the game's scripts ...` | Check `Script.files()` or the current index/manifest. An old hashed filename may no longer exist |
 | `⟨x⟩ is not in data/names.js` | Unknown name in patch text |
 | `Script.patch: find is empty` / `find must be a string or a RegExp` / `replace must be ...` / `count must be ...` | Wrong arguments |
 | `after the hooks loaded before it: ...` | Clash with an earlier hook (§8). Rename files to change the order, or merge the hooks |

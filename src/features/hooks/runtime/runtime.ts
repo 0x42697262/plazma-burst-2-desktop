@@ -5,7 +5,7 @@ import { RUNTIME_TEXT as TEXT } from './text.ts';
 import { textOf } from '#kernel/text/text-of.ts';
 
 type HookConfig = { name: string; status: string; error: string; multiplayer: boolean; description: string; functions: string[]; patches: number };
-export type RuntimeConfig = { names?: Record<string, string>; targets?: Record<string, number>; sendUrl: string; hooks: HookConfig[] };
+export type RuntimeConfig = { names?: Record<string, string>; targets?: Record<string, number>; scripts?: string[]; sendUrl: string; hooks: HookConfig[] };
 type HookState = HookConfig & { errors: number };
 type Callbacks = { onEnter?: (this: CallContext, args: unknown[]) => void; onLeave?: (this: CallContext, retval: ReturnValue) => void };
 type Listener = { hook: HookState } & Callbacks;
@@ -257,7 +257,7 @@ export function startHooksRuntime(config: RuntimeConfig): void {
         mine.length = 0;
       },
     };
-    const script = { patch: () => undefined };
+    const script = { patch: () => undefined, files: () => [...(config.scripts ?? [])] };
     const game = new Proxy({}, {
       get(_object, key) {
         if (typeof key !== 'string') return undefined;

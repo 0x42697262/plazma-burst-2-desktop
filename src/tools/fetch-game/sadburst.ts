@@ -6,11 +6,12 @@ import { stringsOf } from '../find-names/find-names.ts';
 import { BYTES_PER_MEGABYTE, FRAME_DIGITS, JOBS, JSON_INDENT, MAX_FRAMES, MEGABYTE_DECIMALS, PROGRESS_EVERY } from './constants.ts';
 import {
   ABSOLUTE_REFERENCE, ASSET_IN_CODE, CAMPAIGN_LIST, COMMENT_LINE, CURRENT_FOLDER, DOWNLOAD_SUFFIX, FLASH_EXPORT, HTML_REFERENCE, INDEX_FILE, JS_EXTENSION, KEPT,
-  LANGUAGE_DEFAULT, LINES, LINE_END, MANIFEST, MODULE_REFERENCE, OGG_OVERRIDE, OUTSIDE_PATH, PARENT_FOLDER, PREVIOUS_SUFFIX, RELATIVE_ASSET, SADBURST_VERSION,
+  LANGUAGE_DEFAULT, LINES, LINE_END, MANIFEST, MODULE_REFERENCE, OGG_OVERRIDE, OUTSIDE_PATH, PARENT_FOLDER, RELATIVE_ASSET, SADBURST_VERSION,
   SCRIPT_FILE, SKINS_LIST, SLASH, SOUNDS_LIST, SOUND_SOURCE, SPRITE_LOADER, STRING_PREFIX, STRING_TOKEN, TEXT_ENCODING, TEXT_FILE, VERSION_FILE, VERSION_JSON,
   ZERO, campaignLevel, oggOverride, skinFile, spriteFrame, spriteSheet,
 } from './keys.ts';
 import { TEXT } from './text.ts';
+import { installFolder } from './install.ts';
 import { SERVER_SCRIPT } from '#shared/clients/keys.ts';
 import { getSitePage, pool } from './download.ts';
 
@@ -176,13 +177,7 @@ export async function fetchSadburst(client: GameClient, { out = client.gameDir, 
     files: [...saved.values()].filter(Boolean).length,
     bytes,
   }, null, JSON_INDENT) + LINE_END);
-  const previous = out + PREVIOUS_SUFFIX;
-  if (fs.existsSync(out)) {
-    fs.rmSync(previous, { recursive: true, force: true });
-    fs.renameSync(out, previous);
-    say(TEXT.oldCopyMoved(path.basename(previous)));
-  }
-  fs.renameSync(staging, out);
+  installFolder({ staging, out, say });
   say(TEXT.sadburstDone(version, versionText[1] || TEXT.unknownClientVersion, saved.size, megabytes(bytes), out));
   say(TEXT.keptHint(KEPT));
   return { out, version, files: saved.size, bytes, problems };

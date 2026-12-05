@@ -4,9 +4,11 @@ import type * as esbuild from 'esbuild';
 import type { Edition, EditionDefaults } from '#shared/editions/types.ts';
 import { CAPABILITIES, CATALOG } from '#shared/features/catalog.ts';
 import { hiddenFeatures } from '#shared/editions/hidden.ts';
+import { USER_FOLDER } from '#shared/editions/keys.ts';
+import { EDITION } from '#shared/editions/constants.ts';
 import { REPO_ROOT } from '#kernel/config/paths.ts';
 import {
-  CAPABILITY_IMPORT, CONSOLE_FEATURE_LIST, DEFAULTS_MODULE, EDITION_MODULE, EDITION_PLUGIN_NAME, FEATURES_FOLDER, FEATURE_IMPORT, featureCapabilityListFilter, FEATURE_LIST_MODULES, LINE_BREAK, LIST_ENTRY, PACKAGED_ROOT_MODULE, ROOT_MODULE, ROOT_PLUGIN_NAME,
+  CAPABILITY_IMPORT, CONSOLE_FEATURE_LIST, DEFAULTS_MODULE, EDITION_MODULE, EDITION_PLUGIN_NAME, FEATURES_FOLDER, FEATURE_IMPORT, featureCapabilityListFilter, FEATURE_LIST_MODULES, LINE_BREAK, LIST_ENTRY, BESIDE_EXE_ROOT_MODULE, PACKAGED_ROOT_MODULE, ROOT_MODULE, ROOT_PLUGIN_NAME,
   TYPESCRIPT_LOADER, exactPathFilter, wholeWord,
 } from './constants.ts';
 import { TEXT } from './text.ts';
@@ -64,9 +66,11 @@ export function editionPlugin(edition: Edition, defaults: EditionDefaults = NO_D
   };
 }
 
-export const packagedRootPlugin = (): esbuild.Plugin => ({
+export const packagedRootModuleOf = (edition: Edition): string => (edition.userFolder === USER_FOLDER.besideExe ? BESIDE_EXE_ROOT_MODULE : PACKAGED_ROOT_MODULE);
+
+export const packagedRootPlugin = (edition: Edition = EDITION): esbuild.Plugin => ({
   name: ROOT_PLUGIN_NAME,
   setup(build) {
-    build.onLoad({ filter: exactFile(ROOT_MODULE) }, () => ({ contents: PACKAGED_ROOT_MODULE, loader: TYPESCRIPT_LOADER }));
+    build.onLoad({ filter: exactFile(ROOT_MODULE) }, () => ({ contents: packagedRootModuleOf(edition), loader: TYPESCRIPT_LOADER }));
   },
 });

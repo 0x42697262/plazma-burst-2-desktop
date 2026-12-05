@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import type { GameClient } from '#kernel/config/clients.ts';
+import { SWEEP_NAME_KEYS, SWEEP_NATIVE_INPUT_KEYS } from '#shared/clients/keys.ts';
 import { readGameVersion } from '#wrapper/platform/game-files.ts';
 import { NAMES_VERSION } from '#wrapper/platform/keys.ts';
 import { JOBS } from '#tools/fetch-game/constants.ts';
@@ -8,11 +9,13 @@ import { fetchSadburst } from '#tools/fetch-game/sadburst.ts';
 import { run as findOfficialNames } from '#tools/find-names/run.ts';
 import { run as findSadburstNames } from '#tools/find-names/sadburst.ts';
 import type { GameSetupDeps } from '../services/ensure-game.ts';
-import { TEXT_ENCODING } from '../keys.ts';
+import { nameEntry, TEXT_ENCODING } from '../keys.ts';
 
 function namesVersion(file: string): string | null {
   try {
-    return NAMES_VERSION.exec(fs.readFileSync(file, TEXT_ENCODING))?.[1] ?? null;
+    const text = fs.readFileSync(file, TEXT_ENCODING);
+    if (![...SWEEP_NAME_KEYS, ...SWEEP_NATIVE_INPUT_KEYS].every((key) => nameEntry(key).test(text))) return null;
+    return NAMES_VERSION.exec(text)?.[1] ?? null;
   } catch {
     return null;
   }
@@ -30,7 +33,10 @@ export function downloadsFor(client: GameClient, gameDir: string, checksForUpdat
     download: async (version: string | null) => (isSadburst
       ? (await fetchSadburst(client, { out: gameDir, say })).problems
       : fetchOfficial({ version: version ?? await latestVersion(), out: gameDir, jobs: JOBS, say })),
-    namesMatchGame: () => namesVersion(client.names) !== null && namesVersion(client.names) === localVersion(),
+    namesMatchGame: () => {
+      const version = namesVersion(client.names);
+      return version !== null && version === localVersion();
+    },
     findNames: () => (isSadburst ? findSadburstNames({ gameDir, client, say }) : findOfficialNames({ gameDir, out: client.names, say })),
     say,
     note,

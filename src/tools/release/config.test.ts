@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { builderConfig, fileNameOf, stagedPackage } from './config.ts';
+import { builderConfig, fileNameOf, stagedPackage, windowsTargetsOf } from './config.ts';
 
 const player = { name: 'player', title: 'Plazma Burst 2 Client', appId: 'io.github.plazma-burst-2-desktop.player', features: ['server_list'], capabilities: [] } as const;
 
@@ -26,6 +26,14 @@ test('releases set the Electron fuses: no Node mode, no NODE_OPTIONS or --inspec
     loadBrowserProcessSpecificV8Snapshot: false,
     grantFileProtocolExtraPrivileges: true,
   });
+});
+
+test('an edition with its files beside the exe is packaged for Windows only as the portable .exe, so an uninstall cannot delete the player\'s files', () => {
+  const modder = { ...player, userFolder: 'beside-exe' } as const;
+  assert.deepEqual(windowsTargetsOf(modder), ['portable']);
+  assert.deepEqual(windowsTargetsOf(player), ['nsis', 'portable']);
+  assert.deepEqual(builderConfig({ edition: modder, electronVersion: '45.0.0', outDir: '/out', platforms: ['linux', 'windows'] }).win?.target, ['portable']);
+  assert.deepEqual(builderConfig({ edition: modder, electronVersion: '45.0.0', outDir: '/out', platforms: ['linux'] }).linux?.target, ['AppImage']);
 });
 
 test('only the asked platforms are configured', () => {

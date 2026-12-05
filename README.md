@@ -70,6 +70,7 @@ Everything kept on this computer is in `data/`; files from before `data/` are mo
 | `src/features/netlog/` | The network log: the files (wrapper), and the recorder on the game's connections (console) | yes |
 | `data/screenshots/` | Screenshots from the dev console: F12 (console key `screenshot_key`) or `screenshot` | no |
 | `src/features/mods/` | The `mods` feature: files in `mods/` replace the game's skins, guns, decorations, sounds, sky, images, menu pictures and fonts. Guide: `docs/features/mods.md` | yes |
+| `src/features/user_folders/` | Makes the folders an edition lists next to the program at start (the modder edition). Guide: `docs/operations/modder-edition.md` | yes |
 | `mods/` | Your mods, one folder per kind (`sounds/`, `skins/`, …); the folders are in git, the files in them are not | no |
 | `src/tools/fetch-game/` | Downloads the game (`npm run fetch-game`) | yes |
 | `src/tools/find-names/` | Generates `data/names.js` (`npm run find-names`; how: `docs/operations/find-names.md`) | yes |

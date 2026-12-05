@@ -24,6 +24,7 @@ export const FEATURE_DESCRIPTION: Readonly<Record<FeatureId, string>> = Object.f
   [FEATURE.freeCamera]: 'Free camera: move the view without moving your character',
   [FEATURE.fps]: 'fps: the game\'s FPS, physics quality and logic, as its Esc menu sets them',
   [FEATURE.screenshot]: 'Screenshots of the game window',
+  [FEATURE.userFolders]: 'Creates the folders an edition lists (createFolders) in its user folder when the app starts',
   [FEATURE.mods]: 'The mods/ folder: your skins, guns, decorations, sounds, sky, images, menu pictures and fonts replace the game\'s files of the same name',
   [FEATURE.netlog]: 'The network recorder and its logs in data/netlogs/',
   [FEATURE.movelog]: 'The movement recorder and its binary logs in data/movelogs/',

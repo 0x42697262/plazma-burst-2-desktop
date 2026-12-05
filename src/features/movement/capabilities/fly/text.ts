@@ -47,5 +47,6 @@ export const TEXT = Object.freeze({
   aimUp: 'Sweep aim: up (always up; the cursor\'s distance sets the speed)',
   aimDirectional: 'Sweep aim: directional (you fly toward the cursor: above lifts you, its side is held)',
   notReady: 'It only sweeps at 60 FPS with high physics: "fps 60 high"',
+  nativeInputUnavailable: 'Sweep stopped: the game\'s native aim input is unavailable or invalid.',
   heldBack: (range: number, hint: string) => `Approved match: the sweep stays within ${range} of you, because aiming farther is reported to the other players. ${hint}.`,
 });

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compileToBytecode } from './bytecode.ts';
+import { compileToBytecode, electronBinaryOf, outputOf } from './bytecode.ts';
 import { runBytecode } from '#wrapper/platform/bytecode.ts';
 import { createRequire } from 'node:module';
 
@@ -30,4 +30,26 @@ test('bytecode from another engine or a damaged file is refused, not run', () =>
   damaged.writeUInt32LE(0, 4);
   const loaded: { exports: Record<string, unknown> } = { exports: {} };
   assert.throws(() => { runBytecode(damaged, 'main.cjs', { exports: loaded.exports, require, module: loaded, filename: 'main.cjs', dirname: '.' }); }, /bytecode/i);
+});
+
+test('when the compiler could not even start, the failure names the reason, not "undefined" or "null"', () => {
+  const error = Object.assign(new Error('spawn C:\\app\\node_modules\\.bin\\electron ENOENT'), { code: 'ENOENT' });
+  for (const empty of [undefined, null]) {
+    const text = outputOf({ error, stdout: empty, stderr: empty });
+    assert.ok(text.includes('ENOENT'));
+    assert.equal(/undefined|null/.test(text), false);
+  }
+});
+
+test('when the compiler ran and failed, its output is shown as it printed it', () => {
+  assert.equal(outputOf({ stdout: 'out\n', stderr: 'err\n' }), 'out\n\nerr\n');
+  assert.equal(outputOf({ stdout: '', stderr: 'SyntaxError: x' }), 'SyntaxError: x');
+});
+
+test('the program to run is the path the electron package gives, on any system', () => {
+  const asked: string[] = [];
+  const binary = electronBinaryOf((name) => { asked.push(name); return 'C:\\app\\node_modules\\electron\\dist\\electron.exe'; });
+  assert.deepEqual(asked, ['electron']);
+  assert.equal(binary, 'C:\\app\\node_modules\\electron\\dist\\electron.exe');
+  assert.throws(() => electronBinaryOf(() => ({ not: 'a path' })), /electron/);
 });

@@ -98,6 +98,7 @@ without Wine, let the release workflow build them on Windows
 - Its files (`data/`, `game/`) are in Electron's per-user folder for the app's title, for
   example `~/.config/Plazma Burst 2 Client/` on Linux and
   `%APPDATA%\Plazma Burst 2 Client\` on Windows.
+- An edition with `"userFolder": "beside-exe"` (the [modder edition](modder-edition.md)) keeps those folders next to the program instead, and is built for Windows as the portable `.exe` only.
 - The app is not signed. Windows SmartScreen warns about an unknown publisher until it
   is (a code-signing certificate is a later step).
 

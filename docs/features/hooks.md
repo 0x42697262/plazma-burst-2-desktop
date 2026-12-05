@@ -134,7 +134,13 @@ Script.patch('scripts/frame2.js', 'x', 'y', { count: 3 });    // must match exac
 Script.patch('scripts/frame2.js', 'x', 'y', { count: 'all' }); // every match, at least one
 ```
 
-- The first argument is a game script, as listed in `game/index.html` (`scripts/...`).
+- The first argument is a script within the active client's game folder. The wrapper
+  discovers local scripts from `index.html`, Sad Burst's `gamelogic/scripts-manifest.json`
+  (including language scripts), and referenced local JS modules. Version query strings,
+  fragments and leading `./` do not change the script's path.
+- `Script.files()` returns a copy of the current build's discovered script paths, both
+  in the dry run and in the page. Sad Burst's hashed filenames can change between
+  versions; a hook using a filename not present in the current build is rejected.
 - `find` must match exactly once (or `count` times). Otherwise the whole hook is left
   out, with the reason. That way a game update never patches the wrong code.
 - `⟨name⟩` in `find` or `replace` becomes the obfuscated name from `names.js`, e.g.

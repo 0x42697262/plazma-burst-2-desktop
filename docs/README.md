@@ -36,6 +36,7 @@
 - [login.md](features/login.md): `login`
 - [diagnostics.md](features/diagnostics.md): `diagnostics`, crash and error reports
 - [map-cache.md](features/map-cache.md): `map_cache`, local maps and the map cache
+- [user-folders.md](features/user-folders.md): `user_folders`, the folders an edition makes at start
 - [mods.md](features/mods.md): `mods`, the `mods/` folder: your skins, guns, decorations, sounds, sky, images, menu pictures and fonts
 - [map-editor.md](features/map-editor.md): `map_editor`, the in-game map editor
 - [netlog.md](features/netlog.md): `netlog`, the network recorder
@@ -64,6 +65,7 @@
 ## Operations
 - [running.md](operations/running.md): start modes, settings, checks
 - [editions.md](operations/editions.md): building apps with different features (`npm run build -- --edition <name>`)
+- [modder-edition.md](operations/modder-edition.md): the `modder` edition: `hooks/`, `mods/`, `game/` and `data/` next to the program
 - [releases.md](operations/releases.md): packaging an edition for Linux and Windows (`npm run release -- --edition <name>`)
 - [server-release.md](operations/server-release.md): a server edition on a cloud machine, with Docker, Caddy and Cloudflare
 - [find-names.md](operations/find-names.md): how the obfuscated game names are found (`npm run find-names`)

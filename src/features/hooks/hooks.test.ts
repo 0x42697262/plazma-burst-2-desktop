@@ -103,6 +103,26 @@ for (const build of Object.keys(RUNTIME_BUILDS)) describe(`${build} hooks runtim
     } finally { setupResult.cleanup(); }
   });
 
+  test('Script.files lists the same current scripts in the dry run and in the page', async () => {
+    const setupResult = setup({
+      'list.js': `
+        const file = Script.files().find(name => name === "scripts/game.js");
+        Script.patch(file, "1000/60", "1000/120");
+        Interceptor.attach(Game.levelStart, {
+          onEnter() { send(Script.files()); },
+        });`,
+    });
+    try {
+      assert.equal(setupResult.plan.hooks[0]?.status, 'loaded');
+      assert.match(setupResult.plan.files.get('scripts/game.js') ?? '', /1000\/120/);
+      const page = play(setupResult.plan);
+      page.run('$еАT1ее("x")');
+      await flushPromises();
+      assert.deepEqual(page.sent, [{ hook: 'list', msg: ['scripts/game.js'] }]);
+      assert.deepEqual(page.errors, []);
+    } finally { setupResult.cleanup(); }
+  });
+
   test('args can be changed, retval replaced, and recursion is seen at every level', () => {
     const setupResult = setup({
       'r.js': `

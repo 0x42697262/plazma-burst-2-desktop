@@ -73,12 +73,12 @@ const A_FEW_OF_THE_MAP_EDITORS_ACTIONS_OPCODES_JS_HAS_THEM_ALL = Object.freeze({
 
 const isWholeNumberText = (text: string) => String(parseInt(text)) === text;
 
-type BootOptions = { mapFile?: string; sayTrigger?: string; pageEntry?: string | null; entry?: string | null };
+type BootOptions = { mapFile?: string; sayTrigger?: string; pageEntry?: string | null; entry?: string | null; namesVersion?: string };
 
-export async function bootConsole({ mapFile = DEFAULT_MAP_FILE, sayTrigger, pageEntry = PAGE_ENTRY, entry = CONSOLE_ENTRY }: BootOptions = {}): Promise<FakeGame> {
+export async function bootConsole({ mapFile = DEFAULT_MAP_FILE, sayTrigger, pageEntry = PAGE_ENTRY, entry = CONSOLE_ENTRY, namesVersion = 'vTEST' }: BootOptions = {}): Promise<FakeGame> {
   const globals: Record<string, any> = globalThis;
   const names: Record<string, any> = Object.fromEntries(expectedKeys().map((key) => [key, `${FAKE_NAME_PREFIX}${key}`]));
-  names.version = 'vTEST';
+  names.version = namesVersion;
   globals.PB2_NAMES = names;
   globals.PB2_OPCODES = A_FEW_OF_THE_MAP_EDITORS_ACTIONS_OPCODES_JS_HAS_THEM_ALL;
   const set = (key: string, value: unknown) => { globals[names[key]] = value; };
@@ -142,7 +142,7 @@ export async function bootConsole({ mapFile = DEFAULT_MAP_FILE, sayTrigger, page
     const character: Record<string, any> = {
       nickname: attributes.nick || `p${index}`, team: +(attributes.team ?? 0), [names.charVehicle]: -1, [names.charHuman]: attributes.human !== 'false',
       hea: +(attributes.hea ?? 0), hmax: +(attributes.hmax ?? 0), x: +(attributes.x ?? 0), y: +(attributes.y ?? 0), io: true,
-      tarx: 400, tary: -300, curwea: -1, stand: true, sit: 0, tox: 0, toy: 0,
+      tarx: 400, tary: -300, [names.charAimX]: 400, [names.charAimY]: -300, curwea: -1, stand: true, sit: 0, tox: 0, toy: 0,
       [names.dead]: false, [names.dying]: false, [names.refPoint]: index, [names.walk]: 0, [names.jump]: 1, [names.noSwords]: false,
       [names.moveIntentX]: 0, [names.moveIntentY]: 0, [names.stability]: 1,
       [names.charIndex]: index, [names.charOnDeath]: loaderTargetFixup(attributes.ondeath), [names.aimAngle]: 0, [names.facing]: 1,

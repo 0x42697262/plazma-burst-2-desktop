@@ -4,6 +4,7 @@ import { COUNT_ALL, GAME_PROPERTY, NAMES_GLOBAL, PAGE_ONLY_PROPERTIES, TARGET_SY
 import { TEXT } from '../text.ts';
 import { textOf } from '#kernel/text/text-of.ts';
 import { isRegExp, type Names, type Patch, type Replace, type Target } from '../domain/patching.ts';
+import { scriptPath } from '../domain/scripts.ts';
 
 export type HookOptions = { enabled: boolean; multiplayer: boolean; description: string };
 export type DryRun = { options: HookOptions; targets: Target[]; patches: Patch[] };
@@ -33,7 +34,7 @@ const isValidCount = (count: unknown): count is number | typeof COUNT_ALL => cou
 
 export const createSandboxContext = (): vm.Context => vm.createContext({ console });
 
-export function dryRun(file: string, code: string, names: Names, context: vm.Context = createSandboxContext()): DryRun {
+export function dryRun(file: string, code: string, names: Names, context: vm.Context = createSandboxContext(), scripts: readonly string[] = []): DryRun {
   const targets: Target[] = [];
   const patches: Patch[] = [];
   const pageOnly = (what: string) => () => { throw new Error(TEXT.pageOnly(what)); };
@@ -60,13 +61,16 @@ export function dryRun(file: string, code: string, names: Names, context: vm.Con
     detachAll: () => undefined,
   };
   const script = {
+    files: () => [...scripts],
     patch(scriptFile: unknown, find: unknown, replace: unknown, options: { count?: unknown } = {}) {
       if (typeof scriptFile !== 'string') throw new Error(TEXT.patchFirstArgument);
+      const relative = scriptPath(scriptFile);
+      if (!relative) throw new Error(TEXT.unknownScript(scriptFile));
       if (typeof find !== 'string' && !isRegExp(find)) throw new Error(TEXT.patchFind);
       if (typeof replace !== 'string' && typeof replace !== 'function') throw new Error(TEXT.patchReplace);
       const count = options.count === undefined ? 1 : options.count;
       if (!isValidCount(count)) throw new Error(TEXT.patchCount);
-      patches.push({ file: scriptFile, find, replace: replace as Replace, count });
+      patches.push({ file: relative, find, replace: replace as Replace, count });
     },
   };
   const module: HookModule = { exports: {} };

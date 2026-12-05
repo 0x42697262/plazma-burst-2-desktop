@@ -1,6 +1,10 @@
 import { FEATURE, type FeatureId } from '#shared/features/keys.ts';
 
 export const EVERY_FEATURE = 'all';
+
+export const USER_FOLDER = Object.freeze({ perUser: 'per-user', besideExe: 'beside-exe' } as const);
+export type UserFolder = typeof USER_FOLDER[keyof typeof USER_FOLDER];
+export const USER_FOLDERS = Object.freeze(Object.values(USER_FOLDER)) as readonly UserFolder[];
 export const DEVELOPMENT_EDITION_NAME = 'dev';
 
 export const ALWAYS_WITH: Readonly<Partial<Record<FeatureId, readonly FeatureId[]>>> = Object.freeze({

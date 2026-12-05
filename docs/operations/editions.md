@@ -37,6 +37,8 @@ and `chars`, and nothing else: `player_info.chars` picks one command of `player_
 | `diagnostics` | Optional: `hidden`, `host`, `send`, `auto` (see [Diagnostics settings](#diagnostics-settings)) |
 | `obfuscate` | Optional: `true` obfuscates the built scripts (see [Obfuscation](#obfuscation)) |
 | `devtools` | Optional: `true` keeps DevTools and the debugging port in the packaged app (see [releases](releases.md#hardening)); off by default |
+| `userFolder` | Optional: where an installed app keeps `data/`, `game/`, `hooks/` and `mods/`: `"per-user"` (default) or `"beside-exe"` (see [Where an installed app keeps its data](#where-an-installed-app-keeps-its-data)) |
+| `createFolders` | Optional: folder names the app makes in that folder at every start. Needs `user_folders` in `features` ([user_folders](../features/user-folders.md)) |
 
 `dev` is the one edition the tooling relies on: every feature, what `npm start` and
 `npm run verify` build.
@@ -226,6 +228,13 @@ What needs what:
 replaces that module (`packagedRootPlugin`): the code is next to the bundle, and once
 the app is installed (`app.isPackaged`) the user's files (`data/`, `game/`, `hooks/`) go
 to Electron's per-user folder for the app, which differs per edition's title.
+
+`"userFolder": "beside-exe"` puts them next to the program instead: the folder of the
+portable Windows `.exe` (`PORTABLE_EXECUTABLE_DIR`), of the Linux `.AppImage` file
+(`APPIMAGE`), or of the program itself. Only `app.isPackaged` changes; from the repository
+it is still the repository. An edition like that is released for Windows as the portable
+`.exe` only, because an uninstaller would delete the folder. The
+[modder edition](modder-edition.md) is one.
 
 ## Server editions
 
