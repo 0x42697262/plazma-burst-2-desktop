@@ -5,6 +5,17 @@ An edition is one app you build and hand out, with its own set of features
 leaves out is not in its bundles, and no `features.json` or `PB2_FEATURES` can turn it
 on: that app says `"<id>" is not in this app` and stops.
 
+## The editions in `editions/`
+
+| Edition | For | What it has |
+|---|---|---|
+| `dev` | `npm start` | Every feature. |
+| `player` | players | The launcher and the three clients, with no console. `login` gives the account panel, so a player switches saved accounts before Play instead of logging in again inside the game. `mods` replaces the game's pictures and sounds once the player makes a `mods/` folder in the app's user folder. |
+| `player-tp` | players who teleport | `player`, plus the console with `tp`, binds (guarded by `settings_guard`) and `chars`. |
+| `diagnostics` | crash reports | The launcher, the console and the hidden `diagnostics` feature. `mods`, as in `player`. |
+| `modder` | mod makers | `hooks`, `mods` and `user_folders`, DevTools on, its folders next to the program ([modder edition](modder-edition.md)). `login` as in `player`. |
+| `server` | the lobby server | [Server editions](#server-editions). |
+
 ## Edition files
 
 One file per edition in `editions/`, named after it. The files are tracked in git, like

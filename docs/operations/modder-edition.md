@@ -57,6 +57,12 @@ The app finds its own location when it starts (`userFolder: "beside-exe"`, see
 Put the app in a folder you own (not `C:\Program Files`): it has to write there. If it
 cannot, the terminal says `Could not create <folder>`.
 
+**Your logins are in that folder too.** With `login`, saved accounts go to
+`data/credentials*.json` next to the program. They are encrypted with the system's key store
+(`safeStorage`) when it has one; on a Linux without a key store they are kept plain, and the
+terminal warns. Either way, zipping or sharing the folder hands them out: leave `data/` out
+when you share the app or a mod.
+
 ## Building it
 
 ```
