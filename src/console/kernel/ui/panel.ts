@@ -13,8 +13,8 @@ import { nextToggleCommand } from '../commands/toggle.ts';
 import { commandForPaste, handledByAFeature, releasedForFeatures } from '../ports/input.ts';
 import { el } from './dom.ts';
 import { THEME, IN_OVERLAY, swallow, markUi } from './theme.ts';
-import { print, attachLog, clearLog } from './log.ts';
-import { complete } from './complete.ts';
+import { attachLog, clearLog } from './log.ts';
+import { createCompletionView } from './completion-view.ts';
 import { BUTTON_LEFT, BUTTON_STEP } from './constants.ts';
 import {
   BUTTON_STYLE, FUNCTION_KEY, INPUT_STYLE, LINE_BREAK, LINE_SPLIT, LOG_STYLE, MODIFIER_CODE, PANEL, PANEL_KEY, PIXELS,
@@ -27,6 +27,7 @@ type Overlay = { append(node: Node): void };
 
 let root: HTMLDivElement | null = null;
 let inputElement: HTMLInputElement | null = null;
+let completionView: ReturnType<typeof createCompletionView> | null = null;
 let statusElement: HTMLDivElement | null = null;
 let isOpen = false;
 let historyPosition = 0;
@@ -116,24 +117,27 @@ function onInputKey(event: KeyboardEvent): void {
   if (event.key === PANEL_KEY.enter) {
     const line = input.value;
     input.value = '';
+    completionView?.clear();
     history.add(maskLine(line));
     historyPosition = history.lines.length;
     run(line);
   } else if (event.key === PANEL_KEY.up) {
+    event.preventDefault();
+    if (completionView?.move('up')) return;
     if (historyPosition > 0) {
       historyPosition--;
       input.value = history.lines[historyPosition] ?? '';
     }
-    event.preventDefault();
+    completionView?.clear();
   } else if (event.key === PANEL_KEY.down) {
+    event.preventDefault();
+    if (completionView?.move('down')) return;
     if (historyPosition < history.lines.length) historyPosition++;
     input.value = history.lines[historyPosition] || '';
-    event.preventDefault();
+    completionView?.clear();
   } else if (event.key === PANEL_KEY.tab) {
     event.preventDefault();
-    const { value, hits } = complete(input.value);
-    if (value !== undefined) input.value = value;
-    else if (hits) print(hits.join(PANEL.hintSeparator), COLOR.hint);
+    completionView?.accept();
   }
 }
 
@@ -154,7 +158,10 @@ export function pasteText(text: string, input: Pasteable | null = inputElement):
 }
 
 function onPaste(event: ClipboardEvent): void {
-  if (pasteText(event.clipboardData?.getData(PANEL.textType) || '')) event.preventDefault();
+  if (pasteText(event.clipboardData?.getData(PANEL.textType) || '')) {
+    event.preventDefault();
+    completionView?.refresh();
+  }
 }
 
 export function buildPanel(): void {
@@ -179,11 +186,13 @@ export function buildPanel(): void {
   inputElement = input;
   input.className = PANEL.inputClass;
   input.type = PANEL.inputType;
+  input.value = '';
   input.spellcheck = false;
   input.autocomplete = PANEL.autocomplete;
   input.placeholder = PANEL.placeholder;
-  Object.assign(input.style, { ...INPUT_STYLE, background: THEME.inputBackground, border: THEME.inputBorder, ...IN_OVERLAY });
+  Object.assign(input.style, { ...INPUT_STYLE, fontFamily: THEME.font, background: THEME.inputBackground, border: THEME.inputBorder, ...IN_OVERLAY });
   panel.append(input);
+  completionView = createCompletionView(panel, input);
 
   const buttons: readonly (readonly [string, () => void])[] = [
     [TEXT.buttons.close, closePanel],

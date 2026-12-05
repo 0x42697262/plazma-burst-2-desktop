@@ -5,6 +5,7 @@ import { TEXT } from '../text.ts';
 import { textOf } from '#kernel/text/text-of.ts';
 import { isRegExp, type Names, type Patch, type Replace, type Target } from '../domain/patching.ts';
 import { scriptPath } from '../domain/scripts.ts';
+import type { ImageSize } from './image-size.ts';
 
 export type HookOptions = { enabled: boolean; multiplayer: boolean; description: string };
 export type DryRun = { options: HookOptions; targets: Target[]; patches: Patch[] };
@@ -34,7 +35,22 @@ const isValidCount = (count: unknown): count is number | typeof COUNT_ALL => cou
 
 export const createSandboxContext = (): vm.Context => vm.createContext({ console });
 
-export function dryRun(file: string, code: string, names: Names, context: vm.Context = createSandboxContext(), scripts: readonly string[] = []): DryRun {
+function targetFile(target: unknown, sources: ReadonlyMap<string, string>): string {
+  if (typeof target === 'string') {
+    const relative = scriptPath(target);
+    if (relative) return relative;
+    throw new Error(TEXT.unknownScript(target));
+  }
+  const contains = (target as { contains?: unknown } | null)?.contains;
+  if (!Array.isArray(contains) || !contains.length || !contains.every((marker: unknown) => typeof marker === 'string' && marker.length)) throw new Error(TEXT.patchFirstArgument);
+  const markers = contains as string[];
+  const matches = [...sources].filter(([, source]) => markers.every((marker) => source.includes(marker))).map(([file]) => file);
+  const [only] = matches;
+  if (matches.length !== 1 || only === undefined) throw new Error(TEXT.scriptSelector(markers, matches));
+  return only;
+}
+
+export function dryRun(file: string, code: string, names: Names, context: vm.Context = createSandboxContext(), sources: ReadonlyMap<string, string> = new Map(), imageSize: (file: string) => ImageSize | null = () => null): DryRun {
   const targets: Target[] = [];
   const patches: Patch[] = [];
   const pageOnly = (what: string) => () => { throw new Error(TEXT.pageOnly(what)); };
@@ -61,11 +77,13 @@ export function dryRun(file: string, code: string, names: Names, context: vm.Con
     detachAll: () => undefined,
   };
   const script = {
-    files: () => [...scripts],
+    files: () => [...sources.keys()],
+    imageSize: (file: unknown) => {
+      const size = typeof file === 'string' ? imageSize(file) : null;
+      return size ? [...size] : null;
+    },
     patch(scriptFile: unknown, find: unknown, replace: unknown, options: { count?: unknown } = {}) {
-      if (typeof scriptFile !== 'string') throw new Error(TEXT.patchFirstArgument);
-      const relative = scriptPath(scriptFile);
-      if (!relative) throw new Error(TEXT.unknownScript(scriptFile));
+      const relative = targetFile(scriptFile, sources);
       if (typeof find !== 'string' && !isRegExp(find)) throw new Error(TEXT.patchFind);
       if (typeof replace !== 'string' && typeof replace !== 'function') throw new Error(TEXT.patchReplace);
       const count = options.count === undefined ? 1 : options.count;

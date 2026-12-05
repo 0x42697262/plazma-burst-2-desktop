@@ -1,6 +1,6 @@
 import { COMMAND } from '../keys.ts';
 import { TEXT } from '../text.ts';
-import { parseFpsWords } from '../domain/words.ts';
+import { completeFpsWords, parseFpsWords } from '../domain/words.ts';
 import type { Fps, FpsState } from '../services/fps.ts';
 
 export type FpsOutput = Readonly<{ say(text: string): void; warn(text: string): void }>;
@@ -25,6 +25,7 @@ export function createFpsCommand(fps: Fps, output: FpsOutput) {
     desc: TEXT.description,
     clientOnly: TEXT.clientOnly,
     help: { about: TEXT.about, args: TEXT.args, examples: TEXT.examples, see: TEXT.see },
+    complete: (_argument: number, preceding: readonly string[]) => completeFpsWords(preceding),
     run,
   });
 }

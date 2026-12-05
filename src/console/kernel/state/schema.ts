@@ -54,6 +54,24 @@ export function resolveKey(word: string | null | undefined): SettingKey | null {
 
 export const aliasesOf = (key: string): string[] => Object.keys(ALIASES).filter((alias) => ALIASES[alias] === key);
 
+export function settingChoices(word: string | undefined): readonly string[] {
+  const key = resolveKey(word);
+  if (!key) return [];
+  const spec = requireSpec(key);
+  if (spec.type === SETTING_TYPE.bool) return [onOff(true), onOff(false), ...(spec.extraValues ?? [])];
+  if (spec.type === SETTING_TYPE.key) return [NO_KEY_WORD, ...(typeof spec.default === 'string' ? [spec.default] : [])];
+  if (spec.type === SETTING_TYPE.text) return [];
+  const candidates = [spec.default, spec.example].filter((value): value is number | string => typeof value === 'number' || typeof value === 'string' && value.trim() !== '');
+  return [...new Set(candidates.map(String))].filter((value) => {
+    try {
+      parseValue(key, value);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+}
+
 export const affectsGame = (key: string): boolean => !CONSOLE_GROUPS.has(requireSpec(key).group);
 export const keyClientOnly = (key: string | null | undefined): string | undefined => (key && affectsGame(key) ? CLIENT_ONLY_REASON : undefined);
 

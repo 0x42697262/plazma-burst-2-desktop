@@ -1,6 +1,7 @@
 import { print } from '#console/kernel/ui/log.ts';
 import { COLOR } from '#console/kernel/core/keys.ts';
 import { CAPABILITY } from '#shared/features/keys.ts';
+import { completeHelp } from '../../domain/completion.ts';
 import { FIELD_DEFAULT_WIDTH, FIELD_NAME_WIDTH, FIELD_TYPE_WIDTH, FIELD_VALUES_WIDTH, VALUE_COLUMN_WIDTH } from '../../constants.ts';
 import { COMMAND, DEFAULT_RULE, OTHER_CLIENTS } from '../../keys.ts';
 import { WIRE_TEXT } from '../../text.ts';
@@ -68,5 +69,6 @@ function wireHelp(args: string[]): void {
 
 export const helpCommand = Object.freeze({
   parent: COMMAND.name, name: COMMAND.help, capability: CAPABILITY.wire.help,
-  usage: TEXT.usage, desc: TEXT.desc, help: { about: TEXT.about, see: TEXT.see }, run: wireHelp,
+  usage: TEXT.usage, desc: TEXT.desc, help: { about: TEXT.about, see: TEXT.see },
+  complete: (_argument: number, preceding: readonly string[], token: string) => completeHelp(preceding, token), run: wireHelp,
 });

@@ -24,11 +24,12 @@ export type CommandDefinition = Availability & {
   handlesHelp?: boolean;
   rawLine?: boolean;
   keyArg?: number | ((words: readonly string[]) => number | undefined);
+  commandArg?: number | ((words: readonly string[]) => number | undefined);
   topicOnly?: boolean;
   holds?: boolean;
   reportsReach?: boolean;
   mask?: (line: string) => string;
-  complete?: (argument: number) => readonly string[] | null | undefined;
+  complete?: (argument: number, preceding: readonly string[], token: string) => readonly string[] | null | undefined;
   run?: (args: string[], context: CommandContext) => unknown;
   subcommands?: readonly CommandDefinition[];
   container?: boolean;
@@ -55,7 +56,12 @@ export function register(...definitions: readonly CommandDefinition[]): void {
     const isOwnRunOn = !definition.container && capabilityOn(definition);
     if (isTrimmed || !isOwnRunOn) command.usage = TEXT.shellUsage(command.name, isOwnRunOn ? definition.ownUsage ?? null : null, command.subcommands.map((subcommand) => subcommand.name));
     if (!isOwnRunOn && !command.subcommands.length) continue;
-    if (!isOwnRunOn) command.run = containerOnly(command);
+    if (!isOwnRunOn) {
+      command.run = containerOnly(command);
+      command.container = true;
+      delete command.complete;
+      delete command.commandArg;
+    }
     const subcommandWords = new Set<string>();
     for (const subcommand of command.subcommands) {
       for (const word of [subcommand.name, ...subcommand.aliases]) {
