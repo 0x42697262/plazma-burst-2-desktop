@@ -4,7 +4,7 @@ import { COMMAND } from '../../keys.ts';
 import { profileContext as context, profileStore as profiles } from '../../adapters/store.ts';
 import { TEXT as SHARED_TEXT } from '../../text.ts';
 import { isNone, requireProfile } from '../../services/profile-view.ts';
-import { CLEAR, ONLOAD_COMMAND } from './keys.ts';
+import { CLEAR, ONLOAD_COMMAND, ONLOAD_COMMAND_ARGUMENT } from './keys.ts';
 import { ONLOAD_TEXT as TEXT } from './text.ts';
 
 function onload(args: readonly string[]): void {
@@ -30,5 +30,5 @@ function onload(args: readonly string[]): void {
 }
 
 export const onloadCommand = Object.freeze({
-  parent: COMMAND.name, name: ONLOAD_COMMAND.name, aliases: ONLOAD_COMMAND.aliases, usage: TEXT.usage, desc: TEXT.desc, help: { about: TEXT.about, examples: TEXT.examples, see: TEXT.see }, run: onload,
+  parent: COMMAND.name, name: ONLOAD_COMMAND.name, aliases: ONLOAD_COMMAND.aliases, usage: TEXT.usage, desc: TEXT.desc, commandArg: ONLOAD_COMMAND_ARGUMENT, help: { about: TEXT.about, examples: TEXT.examples, see: TEXT.see }, run: onload,
 });

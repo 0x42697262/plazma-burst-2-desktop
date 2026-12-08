@@ -5,13 +5,17 @@ import { CAPABILITY } from '#shared/features/keys.ts';
 import { CHANNEL, COMMAND, OTHER_CLIENTS } from '../../keys.ts';
 import { WIRE_TEXT as TEXT } from '../../text.ts';
 import { parseArgs } from '../../domain/parse.ts';
-import { resolve } from '../../services/resolve.ts';
+import { completeSend } from '../../domain/completion.ts';
+import type { Message } from '../../domain/types.ts';
+import { resolve, targetWords } from '../../services/resolve.ts';
 import { dryLines, sendResolved } from '../../services/send.ts';
 import { SEND_TEXT } from './text.ts';
 
 const replyText = (reply: unknown): string => {
   try { return JSON.stringify(Array.from(reply as Iterable<unknown>)); } catch { return String(reply); }
 };
+
+const canSend = (message: Message): boolean => message.sendable && isCapabilityOn(message.channel === CHANNEL.match ? CAPABILITY.wire.match : CAPABILITY.wire.lobby);
 
 function wireSend(args: string[]): void {
   const parsed = parseArgs(args);
@@ -33,5 +37,6 @@ export const sendCommand = Object.freeze({
   parent: COMMAND.name, ownRun: true, capability: CAPABILITY.wire.send,
   usage: SEND_TEXT.usage, desc: SEND_TEXT.desc,
   help: { about: SEND_TEXT.about, args: SEND_TEXT.args, examples: SEND_TEXT.examples, see: SEND_TEXT.see },
+  complete: (_argument: number, preceding: readonly string[], token: string) => completeSend(preceding, token, canSend, targetWords),
   run: wireSend,
 });

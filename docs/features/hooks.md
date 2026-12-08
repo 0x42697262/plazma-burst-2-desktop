@@ -132,6 +132,7 @@ Script.patch('scripts/main.js', 'text to find', 'replacement text');
 Script.patch('scripts/frame2.js', /a (regex)/, (match, group1) => `new ${group1}`);
 Script.patch('scripts/frame2.js', 'x', 'y', { count: 3 });    // must match exactly 3 times
 Script.patch('scripts/frame2.js', 'x', 'y', { count: 'all' }); // every match, at least one
+Script.patch({ contains: ['class SpriteSheets', 'recognized_parts'] }, 'old text', 'new text');
 ```
 
 - The first argument is a script within the active client's game folder. The wrapper
@@ -142,6 +143,14 @@ Script.patch('scripts/frame2.js', 'x', 'y', { count: 'all' }); // every match, a
 - `Script.files()` returns a copy of the current build's discovered script paths, both
   in the dry run and in the page. Sad Burst's hashed filenames can change between
   versions; a hook using a filename not present in the current build is rejected.
+- A source selector `{ contains: [literalMarker, ...] }` is another way to specify
+  the file. Exactly one of the discovered scripts must contain every marker. This is
+  useful for a manifest-loaded script whose hashed path changes with the build. The
+  ordinary patch match count is still checked.
+- `Script.imageSize('flash_export/guns.png')` returns the original local PNG or JPEG
+  dimensions as `[width, height]` or `null` if unavailable. It reads the stock file,
+  never the mod replacement; dimensions inspected during planning are also available
+  when the hook is loaded in the page.
 - `find` must match exactly once (or `count` times). Otherwise the whole hook is left
   out, with the reason. That way a game update never patches the wrong code.
 - `⟨name⟩` in `find` or `replace` becomes the obfuscated name from `names.js`, e.g.

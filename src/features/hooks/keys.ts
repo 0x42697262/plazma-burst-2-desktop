@@ -5,6 +5,7 @@ export const STATUS = Object.freeze({ loaded: 'loaded', disabled: 'disabled', er
 export type HookStatus = typeof STATUS[keyof typeof STATUS];
 export const LOG_LEVEL_OF_STATUS = Object.freeze({ error: 'error', info: 'info' });
 export const HOOK_EXTENSION = '.js';
+export const IMAGE_EXTENSION = /\.(?:png|jpe?g)$/i;
 export const EXAMPLE_SUFFIX = '.example.js';
 export const SKIPPED_PREFIX = /^[._]/;
 export const ID_CHAR = '0-9A-Za-z_$\\u0400-\\u04FF';

@@ -16,4 +16,8 @@ test('with wire.match off, lobby messages still send but match messages are refu
   assert.match(errorsOf(game.run('wire hit_player'))[0] ?? '', /turned off/);
   assert.ok(game.run('wire join_match 52099 --dry').some((line) => /would send/.test(String(line))), 'a lobby message still works');
   assert.equal(game.run('wire list').length, 44, 'wire list still answers');
+  const { complete } = await import('#console/kernel/ui/complete.ts');
+  assert.deepEqual(complete('wire hit'), []);
+  assert.ok(complete('wire join').some(choice => choice.value.trimEnd() === 'wire join_match'));
+  assert.ok(complete('wire help hit').some(choice => choice.value.trimEnd() === 'wire help hit_player'));
 });

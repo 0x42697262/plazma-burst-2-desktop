@@ -95,3 +95,27 @@ test('plans and serves patches to current manifest and module scripts without ch
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('source selectors resolve a unique current script and refuse ambiguous or missing markers', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pb2-hook-selector-'));
+  const gameDir = path.join(dir, 'game');
+  const hooksDir = path.join(dir, 'hooks');
+  try {
+    fs.mkdirSync(gameDir);
+    fs.mkdirSync(hooksDir);
+    fs.writeFileSync(path.join(gameDir, 'index.html'), '<script src="alpha.js"></script><script src="beta.js"></script>');
+    fs.writeFileSync(path.join(gameDir, 'alpha.js'), 'const shared = "anchor"; const unique = "old";');
+    fs.writeFileSync(path.join(gameDir, 'beta.js'), 'const shared = "anchor";');
+    fs.writeFileSync(path.join(hooksDir, 'exact.js'), 'Script.patch({contains:["shared","unique"]}, "old", "new");');
+    fs.writeFileSync(path.join(hooksDir, 'ambiguous.js'), 'Script.patch({contains:["shared"]}, "anchor", "new");');
+    fs.writeFileSync(path.join(hooksDir, 'absent.js'), 'Script.patch({contains:["missing"]}, "anchor", "new");');
+    const plan = buildPlan({ gameDir, hooksDir });
+    assert.deepEqual(plan.hooks.map(hook => [hook.name, hook.status]), [['absent', 'error'], ['ambiguous', 'error'], ['exact', 'loaded']]);
+    assert.match(plan.hooks[0]?.error ?? '', /matched 0 scripts/);
+    assert.match(plan.hooks[1]?.error ?? '', /matched 2 scripts/);
+    assert.equal(plan.files.get('alpha.js'), 'const shared = "anchor"; const unique = "new";');
+    assert.ok(!plan.files.has('beta.js'));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

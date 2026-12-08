@@ -28,6 +28,14 @@ const ioSlots = (): number[] => {
   return slots;
 };
 
+export function targetWords(): readonly string[] {
+  try {
+    return level.isActive() ? ioSlots().map(slot => TOKEN.indexPrefix + slot) : [];
+  } catch {
+    return [];
+  }
+}
+
 const posOf = (index: number): Point => {
   const character = game.chars()[index];
   const point = Number(character?.[fields.REF_PT] ?? index);

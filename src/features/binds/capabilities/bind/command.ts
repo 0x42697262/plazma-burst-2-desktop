@@ -125,6 +125,7 @@ export const bindCommands = Object.freeze([
     aliases: COMMAND.bindAliases,
     usage: TEXT.bind.usage,
     keyArg: (words: readonly string[]): number => KEY_ARGUMENT + leadingOptions(words.slice(KEY_ARGUMENT)).options.size,
+    commandArg: (words: readonly string[]): number => KEY_ARGUMENT + leadingOptions(words.slice(KEY_ARGUMENT)).options.size + 1,
     desc: TEXT.bind.desc,
     help: { about: TEXT.bind.about, args: TEXT.bind.args, examples: TEXT.bind.examples, notes: TEXT.bind.notes, see: TEXT.bind.see },
     run: bindKey,

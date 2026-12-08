@@ -24,3 +24,16 @@ export function parseFpsWords(words: readonly string[]): FpsChange {
   }
   return change;
 }
+
+export function completeFpsWords(preceding: readonly string[]): readonly string[] {
+  try {
+    const change = parseFpsWords(preceding);
+    return [
+      ...(change.fps === undefined ? FPS_VALUES.map(String) : []),
+      ...(change.physics === undefined ? PHYSICS_WORDS : []),
+      ...(change.logic === undefined ? LOGIC_WORDS : []),
+    ];
+  } catch {
+    return [];
+  }
+}
