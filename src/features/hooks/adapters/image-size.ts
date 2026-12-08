@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import { IMAGE_FILE_READ_MODE, IMAGE_HEADER_BYTES, JPEG_END, JPEG_MARKER, JPEG_SCAN, JPEG_SEGMENT_LENGTH_BYTES, JPEG_SOF_HEIGHT_OFFSET, JPEG_SOF_MARKERS, JPEG_SOF_MIN_LENGTH, JPEG_SOF_WIDTH_OFFSET, JPEG_START, PNG_HEADER_SIZE, PNG_SIGNATURE, PNG_SIZE_OFFSET } from '../constants.ts';
+import { IMAGE_EXTENSION } from '../keys.ts';
 import { localPath } from '../domain/scripts.ts';
 import { localFile } from './scripts.ts';
 
 export type ImageSize = readonly [number, number];
-const IMAGE_EXTENSION = /\.(?:png|jpe?g)$/i;
 const validSize = (width: number, height: number): ImageSize | null => width > 0 && height > 0 ? [width, height] : null;
 
 export function imageSizeOf(header: Buffer): ImageSize | null {
