@@ -27,6 +27,12 @@ accepts it all; Ctrl+Right or Alt+Right accepts its next word. Tab and Arrow Up/
 on it like on any other choice. The history is stored already masked (a `servers` password
 is never in it), so a suggestion never shows a hidden password. Matching is case-sensitive.
 
+## Descriptions (`console_autocomplete.descriptions`)
+Each choice shows what it is, in lighter grey: a command its one-line description, a
+subcommand its own, an option or argument the line of its `help` that names it, a setting key
+its description and default. `fly sword -` shows `--inverse` with "cursor above you lifts
+you…". A history suggestion has none.
+
 ## Turned off
 `PB2_FEATURES=-console_autocomplete`: no grey suggestion and no choices above the input.
 Tab does nothing (it still keeps the focus in the input), and Arrow Up/Down only walk the
