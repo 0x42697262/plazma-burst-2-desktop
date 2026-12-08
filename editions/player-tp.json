@@ -11,6 +11,7 @@
     "game_setup",
     "dev_console",
     "console_core",
+    "console_autocomplete",
     "teleport",
     "binds",
     "settings_guard",

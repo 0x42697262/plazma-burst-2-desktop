@@ -1,6 +1,7 @@
 export const FEATURE = Object.freeze({
   devConsole: 'dev_console',
   consoleCore: 'console_core',
+  consoleAutocomplete: 'console_autocomplete',
   profiles: 'profiles',
   teleport: 'teleport',
   playerInfo: 'player_info',

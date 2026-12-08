@@ -1,0 +1,40 @@
+# console_autocomplete
+
+Feature flag `console_autocomplete` (on by default; all modes; needs `dev_console`). Code:
+`src/features/console_autocomplete/`.
+
+As you type, the input shows the current completion as a grey suffix, with up to
+two more candidates above the input. Arrow Up selects the next candidate (past
+the last, it returns to the first); Arrow Down selects the previous one. Tab
+inserts the selected completion without running it. Click the input to reset the
+selection, or click a candidate to select it. With no suggestions, Up and Down
+still navigate command history. Completion uses the enabled command registry,
+subcommands, settings, and command options (e.g. `fly sword -`).
+Setting values and command arguments are completed in context: `god o` offers
+`on` and `off`, and `fps 3` offers `30`. After an FPS, physics or logic choice
+is entered, only the remaining categories are offered.
+For `wire`, message names and named arguments come from the wire message
+definitions. For example, `wire hit_player vic` inserts `victim=` without a
+space, then offers target selectors. Already assigned fields are not offered
+again. Arbitrary numbers and text can still be typed directly. The same
+completion works for commands inside quoted and unquoted binds (including
+profile binds and profile onload commands).
+
+## Turned off
+`PB2_FEATURES=-console_autocomplete`: no grey suggestion and no choices above the input.
+Tab does nothing (it still keeps the focus in the input), and Arrow Up/Down only walk the
+history.
+
+## How it works
+- The panel offers its input through a port, `src/console/kernel/ports/completer.ts`
+  (`offerCompleterInput`). The feature provides the completer when it starts
+  (`provideInputCompleter`), so the console core never imports it and an edition build
+  can leave it out.
+- `services/complete.ts` builds the choices from the enabled command registry: command
+  names, subcommands, setting keys, options found in a command's usage and help, and a
+  command's own `complete(argument, preceding, token)`. A command with `commandArg`
+  (`bind`, `profile bind`, `profile onload`) completes the command it holds.
+- `adapters/completion-view.ts` draws the grey suffix and the list, and answers the
+  panel's `move`, `accept`, `refresh` and `clear`.
+- Each command keeps its own `complete` and `commandArg` in its feature; they are data and
+  need no flag.

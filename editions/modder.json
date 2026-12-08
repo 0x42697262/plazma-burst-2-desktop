@@ -21,6 +21,7 @@
     "game_setup",
     "dev_console",
     "console_core",
+    "console_autocomplete",
     "hooks",
     "mods",
     "user_folders",

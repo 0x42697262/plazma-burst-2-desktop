@@ -2,6 +2,7 @@ import { registerSettings } from './kernel/state/schema.ts';
 import type { ConsoleFeature, CommandDefinition, ConsoleTick, FrameHook, FrameOverride } from './feature-types.ts';
 import type { ListSection } from './kernel/list-sections.ts';
 import { isCapabilityOn, isFeatureOn } from './flags.ts';
+import { consoleAutocompleteConsole } from '#features/console_autocomplete/console.ts';
 import { netlogConsole } from '#features/netlog/console.ts';
 import { movelogConsole } from '#features/movelog/console.ts';
 import { serverListConsole } from '#features/server_list/console.ts';
@@ -33,6 +34,7 @@ import { p2pHostConsole } from '#features/p2p_host/console.ts';
 import { diagnosticsConsole } from '#features/diagnostics/console.ts';
 
 export const CONSOLE_FEATURES: readonly ConsoleFeature[] = Object.freeze([
+  consoleAutocompleteConsole,
   netlogConsole,
   movelogConsole,
   fingerprintConsole,

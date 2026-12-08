@@ -16,5 +16,3 @@ export const OVERLAY_MARGIN = 40;
 export const PAGE_WORD_COUNT = 2;
 export const BUTTON_STEP = 190;
 export const BUTTON_LEFT = 15;
-export const COMPLETION_VISIBLE = 3;
-export const QUOTES_PER_PAIR = 2;

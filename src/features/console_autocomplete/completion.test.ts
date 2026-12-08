@@ -1,8 +1,10 @@
 import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bootConsole, type FakeGame } from '#console/testing/fake-game.fixture.ts';
-import { complete, moveCompletion } from './complete.ts';
-import { COMPLETION_ID, PANEL } from './keys.ts';
+import { complete } from './services/complete.ts';
+import { moveSelection } from './domain/selection.ts';
+import { ELEMENT_ID } from './keys.ts';
+import { PANEL } from '#console/kernel/ui/keys.ts';
 
 let game: FakeGame;
 before(async () => { game = await bootConsole(); });
@@ -25,10 +27,10 @@ test('offers command names, setting keys, registered subcommands and ordered fly
 });
 
 test('the selection resets to the first choice after the last and down stops at the first', () => {
-  assert.equal(moveCompletion(0, 4, 'up'), 1);
-  assert.equal(moveCompletion(3, 4, 'up'), 0);
-  assert.equal(moveCompletion(1, 4, 'down'), 0);
-  assert.equal(moveCompletion(0, 4, 'down'), 0);
+  assert.equal(moveSelection(0, 4, 'up'), 1);
+  assert.equal(moveSelection(3, 4, 'up'), 0);
+  assert.equal(moveSelection(1, 4, 'down'), 0);
+  assert.equal(moveSelection(0, 4, 'down'), 0);
 });
 
 test('ordinary settings and FPS complete only valid arguments, not unrelated setting names', () => {
@@ -53,8 +55,8 @@ test('ordinary settings and FPS complete only valid arguments, not unrelated set
 });
 
 test('all enabled command names, aliases and subcommands are offered by their registry', async () => {
-  const { runWords, findRunnable } = await import('../commands/registry.ts');
-  const { keysOn } = await import('../state/schema.ts');
+  const { runWords, findRunnable } = await import('#console/kernel/commands/registry.ts');
+  const { keysOn } = await import('#console/kernel/state/schema.ts');
   for (const word of [...runWords(), ...keysOn()]) {
     assert.ok(complete(word.slice(0, 1)).some(choice => choice.value.trimEnd() === word), word);
   }
@@ -95,14 +97,14 @@ test('wire uses message definitions, flags, assignments, and target choices, inc
 });
 
 test('the console shows an inline completion and two choices above; arrows, click and Tab edit only on acceptance', async () => {
-  const { openPanel } = await import('./panel.ts');
+  const { openPanel } = await import('#console/kernel/ui/panel.ts');
   openPanel();
   const overlay = game.globals[game.names.uiOverlay].overlay;
   const panel = overlay.childNodes.find((node: any) => node.id === PANEL.id);
   assert.ok(panel);
   const input = panel.childNodes.find((node: any) => node.className === PANEL.inputClass);
-  const ghost = panel.childNodes.find((node: any) => node.id === COMPLETION_ID.ghost);
-  const list = panel.childNodes.find((node: any) => node.id === COMPLETION_ID.list);
+  const ghost = panel.childNodes.find((node: any) => node.id === ELEMENT_ID.ghost);
+  const list = panel.childNodes.find((node: any) => node.id === ELEMENT_ID.list);
   const suffix = () => ghost.childNodes[0].childNodes[1].text;
   const alternatives = () => list.childNodes.map((node: any) => node.text);
   const write = (value: string) => {

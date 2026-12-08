@@ -11,10 +11,10 @@ import { run, maskLine } from '../dispatch.ts';
 import { holdCommands, mouseButtonName, type MouseButtonEvent } from '../commands/hold.ts';
 import { nextToggleCommand } from '../commands/toggle.ts';
 import { commandForPaste, handledByAFeature, releasedForFeatures } from '../ports/input.ts';
+import { inputCompleter, offerCompleterInput } from '../ports/completer.ts';
 import { el } from './dom.ts';
 import { THEME, IN_OVERLAY, swallow, markUi } from './theme.ts';
 import { attachLog, clearLog } from './log.ts';
-import { createCompletionView } from './completion-view.ts';
 import { BUTTON_LEFT, BUTTON_STEP } from './constants.ts';
 import {
   BUTTON_STYLE, FUNCTION_KEY, INPUT_STYLE, LINE_BREAK, LINE_SPLIT, LOG_STYLE, MODIFIER_CODE, PANEL, PANEL_KEY, PIXELS,
@@ -27,7 +27,6 @@ type Overlay = { append(node: Node): void };
 
 let root: HTMLDivElement | null = null;
 let inputElement: HTMLInputElement | null = null;
-let completionView: ReturnType<typeof createCompletionView> | null = null;
 let statusElement: HTMLDivElement | null = null;
 let isOpen = false;
 let historyPosition = 0;
@@ -117,27 +116,27 @@ function onInputKey(event: KeyboardEvent): void {
   if (event.key === PANEL_KEY.enter) {
     const line = input.value;
     input.value = '';
-    completionView?.clear();
+    inputCompleter()?.clear();
     history.add(maskLine(line));
     historyPosition = history.lines.length;
     run(line);
   } else if (event.key === PANEL_KEY.up) {
     event.preventDefault();
-    if (completionView?.move('up')) return;
+    if (inputCompleter()?.move('up')) return;
     if (historyPosition > 0) {
       historyPosition--;
       input.value = history.lines[historyPosition] ?? '';
     }
-    completionView?.clear();
+    inputCompleter()?.clear();
   } else if (event.key === PANEL_KEY.down) {
     event.preventDefault();
-    if (completionView?.move('down')) return;
+    if (inputCompleter()?.move('down')) return;
     if (historyPosition < history.lines.length) historyPosition++;
     input.value = history.lines[historyPosition] || '';
-    completionView?.clear();
+    inputCompleter()?.clear();
   } else if (event.key === PANEL_KEY.tab) {
     event.preventDefault();
-    completionView?.accept();
+    inputCompleter()?.accept();
   }
 }
 
@@ -160,7 +159,7 @@ export function pasteText(text: string, input: Pasteable | null = inputElement):
 function onPaste(event: ClipboardEvent): void {
   if (pasteText(event.clipboardData?.getData(PANEL.textType) || '')) {
     event.preventDefault();
-    completionView?.refresh();
+    inputCompleter()?.refresh();
   }
 }
 
@@ -192,7 +191,7 @@ export function buildPanel(): void {
   input.placeholder = PANEL.placeholder;
   Object.assign(input.style, { ...INPUT_STYLE, fontFamily: THEME.font, background: THEME.inputBackground, border: THEME.inputBorder, ...IN_OVERLAY });
   panel.append(input);
-  completionView = createCompletionView(panel, input);
+  offerCompleterInput(panel, input);
 
   const buttons: readonly (readonly [string, () => void])[] = [
     [TEXT.buttons.close, closePanel],

@@ -70,15 +70,6 @@ export const LINE_BREAK = /[\r\n]/;
 export const LINE_SPLIT = /\r?\n/;
 export const SPACE = ' ';
 export const WORDS = /\s+/;
-export const COMPLETION_LAST_WORD = /\S*$/;
-export const COMPLETION_WORD = /\S+/g;
-export const COMPLETION_ASSIGNMENT = '=';
-export const COMPLETION_OPTION = /--[a-z][a-z0-9_-]*/gi;
-export const COMPLETION_ID = Object.freeze({ ghost: 'pb2-autocomplete-ghost', list: 'pb2-autocomplete-list' });
-export const COMPLETION_EVENT = Object.freeze({ input: 'input', click: 'click', focus: 'focus', select: 'select', keyup: 'keyup', scroll: 'scroll', mouseDown: 'mousedown' });
-export const COMPLETION_DISPLAY = 'flex';
-export const ARIA_HIDDEN = Object.freeze({ key: 'aria-hidden', value: 'true' });
-export const completionOffset = (scroll: number): string => `translateX(-${scroll}px)`;
 export const ROOT_STYLE = Object.freeze({
   position: 'absolute', left: '10px', top: '40px', width: '780px', height: '320px',
   cursor: 'default', boxSizing: 'border-box', userSelect: 'text', pointerEvents: 'auto',
@@ -93,15 +84,5 @@ export const LOG_STYLE = Object.freeze({
 export const INPUT_STYLE = Object.freeze({
   position: 'absolute', left: '10px', top: '270px', width: '760px', height: '16px', fontSize: '7px', padding: '2px 4px', boxSizing: 'border-box',
 });
-export const COMPLETION_GHOST_STYLE = Object.freeze({
-  ...INPUT_STYLE, border: '1px solid transparent', fontFamily: THEME.font, color: 'transparent',
-  display: 'none', alignItems: 'center', whiteSpace: 'pre', overflow: 'hidden', pointerEvents: 'none',
-});
-export const COMPLETION_LIST_STYLE = Object.freeze({
-  position: 'absolute', left: INPUT_STYLE.left, bottom: '50px', maxWidth: INPUT_STYLE.width,
-  display: 'none', flexDirection: 'column-reverse', background: '#0E2236', border: THEME.inputBorder,
-  boxShadow: '0 2px 8px #0008', fontSize: '8px', overflow: 'hidden',
-});
-export const COMPLETION_ITEM_STYLE = Object.freeze({ padding: '3px 6px', whiteSpace: 'nowrap', cursor: 'pointer' });
 export const BUTTON_STYLE = Object.freeze({ position: 'absolute', top: '293px', width: '180px', height: '20px', fontSize: '9px' });
 export const scrollbarColors = (thumb: string, track: string): string => `${thumb} ${track}`;

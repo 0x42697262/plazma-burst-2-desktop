@@ -3,6 +3,7 @@ import { FEATURE, type FeatureId } from './keys.ts';
 export const FEATURE_DESCRIPTION: Readonly<Record<FeatureId, string>> = Object.freeze({
   [FEATURE.devConsole]: 'The in-game dev console and the wrapper\'s __dev/ routes',
   [FEATURE.consoleCore]: 'The console itself: help, settings, chained commands, the panel',
+  [FEATURE.consoleAutocomplete]: 'Console autocomplete: a grey suggestion in the input, more choices above it, Arrow Up/Down to pick and Tab to insert',
   [FEATURE.profiles]: 'Per-map profiles of settings, binds and start-up commands',
   [FEATURE.diagnostics]: 'Crash and error reports: captured, kept on this machine, shown in the console, and sent to a server you set',
   [FEATURE.teleport]: 'tp: teleport to the crosshair, to coordinates or to a character',

@@ -1,15 +1,16 @@
-import { keysOn, resolveKey, settingChoices } from '../state/schema.ts';
-import { runWords, findRunnable, findSubcommand, type Command } from '../commands/registry.ts';
-import { QUOTE, RESET_WORDS } from '../commands/keys.ts';
-import { OPTION_PREFIX } from '../core/keys.ts';
-import { SPACE, WORDS, COMPLETION_ASSIGNMENT, COMPLETION_OPTION, COMPLETION_LAST_WORD, COMPLETION_WORD } from './keys.ts';
-import { QUOTES_PER_PAIR } from './constants.ts';
+import { keysOn, resolveKey, settingChoices } from '#console/kernel/state/schema.ts';
+import { runWords, findRunnable, findSubcommand, type Command } from '#console/kernel/commands/registry.ts';
+import { QUOTE, RESET_WORDS } from '#console/kernel/commands/keys.ts';
+import { OPTION_PREFIX } from '#console/kernel/core/keys.ts';
+import { SPACE, WORDS } from '#console/kernel/ui/keys.ts';
+import { ASSIGNMENT, OPTION, LAST_WORD, WORD } from '../keys.ts';
+import { QUOTES_PER_PAIR } from '../constants.ts';
 
 export type Completion = { value: string; suffix: string };
 
 function documentedOptions(command: Command): string[] {
   const labels = [command.ownUsage ?? command.usage ?? '', ...(command.help?.args ?? []).map(([label]) => label)];
-  return labels.flatMap((label) => [...label.matchAll(COMPLETION_OPTION)].map(([option]) => option));
+  return labels.flatMap((label) => [...label.matchAll(OPTION)].map(([option]) => option));
 }
 
 function documentedArguments(command: Command, selected: Command | undefined, preceding: readonly string[]): string[] {
@@ -53,7 +54,7 @@ function nestedInput(value: string, previous: readonly string[]): { prefix: stri
   const commandArg = definition?.commandArg;
   const index = typeof commandArg === 'function' ? commandArg(previous) : commandArg;
   if (index === undefined || index < 1 || index > previous.length) return null;
-  const words = [...value.matchAll(COMPLETION_WORD)];
+  const words = [...value.matchAll(WORD)];
   const start = words[index]?.index ?? value.length;
   const line = value.slice(start);
   if (line.startsWith(OPTION_PREFIX)) return null;
@@ -66,7 +67,7 @@ function nestedInput(value: string, previous: readonly string[]): { prefix: stri
 
 function completeLine(value: string, allowEmpty: boolean): Completion[] {
   if (!allowEmpty && !value.trim()) return [];
-  const typed = value.match(COMPLETION_LAST_WORD)?.[0] ?? '';
+  const typed = value.match(LAST_WORD)?.[0] ?? '';
   const token = typed.toLowerCase();
   const prefix = value.slice(0, value.length - typed.length);
   const previous = prefix.trim().split(WORDS).filter(Boolean);
@@ -81,12 +82,8 @@ function completeLine(value: string, allowEmpty: boolean): Completion[] {
   const extensions = words.filter((word) => word.toLowerCase() !== token);
   const exact = words.filter((word) => word.toLowerCase() === token);
   return [...extensions, ...exact].map((word) => ({
-    value: prefix + word + (word.endsWith(COMPLETION_ASSIGNMENT) ? '' : SPACE), suffix: word.slice(typed.length),
+    value: prefix + word + (word.endsWith(ASSIGNMENT) ? '' : SPACE), suffix: word.slice(typed.length),
   })).filter(choice => choice.value !== value);
 }
 
 export const complete = (value: string): Completion[] => completeLine(value, false);
-export function moveCompletion(selected: number, count: number, direction: 'up' | 'down'): number {
-  if (!count || direction === 'up' && selected + 1 >= count) return 0;
-  return direction === 'up' ? selected + 1 : Math.max(0, selected - 1);
-}
