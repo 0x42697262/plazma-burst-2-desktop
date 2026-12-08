@@ -14,7 +14,7 @@ export const TEXT = Object.freeze({
   on: 'on',
   off: 'off',
   reportLine: (id: string, state: string, source: string, reason: string | null, description: string) => `${id.padEnd(REPORT_COLUMN.id)}${state.padEnd(REPORT_COLUMN.state)}${source.padEnd(REPORT_COLUMN.source)}${description}${reason ? ` (${reason})` : ''}`,
-  capabilityLine: (id: string, state: string, source: string, reason: string | null) => `  ${id.padEnd(REPORT_COLUMN.capabilityId)}${state.padEnd(REPORT_COLUMN.state)}${source}${reason ? ` (${reason})` : ''}`,
+  capabilityLine: (id: string, idWidth: number, state: string, source: string, reason: string | null) => `  ${id.padEnd(idWidth)}${state.padEnd(REPORT_COLUMN.state)}${source}${reason ? ` (${reason})` : ''}`,
   reportHeader: `${'feature'.padEnd(REPORT_COLUMN.id)}${'state'.padEnd(REPORT_COLUMN.state)}${'source'.padEnd(REPORT_COLUMN.source)}description`,
   stateWithSource: (state: string, source: string) => `${state}:${source}`,
 });

@@ -1,6 +1,7 @@
 import { FLAG_SOURCE, type ClientId, type FeatureId, type FlagSource, type Mode } from '#shared/features/keys.ts';
 import type { CapabilityStates, FeatureDefinition, FeatureToggle, FlagOverrides, FlagState, FlagStates } from '#shared/features/types.ts';
 import { TEXT } from './text.ts';
+import { COLUMN_GAP, REPORT_COLUMN } from './constants.ts';
 
 export type ResolveInput = Readonly<{
   catalog: readonly FeatureDefinition[];
@@ -142,6 +143,11 @@ export const explicitlySet = (catalog: readonly FeatureDefinition[], states: Fla
     .map((definition) => [definition.id, TEXT.stateWithSource(states[definition.id].on ? TEXT.on : TEXT.off, states[definition.id].source)]),
 );
 
+const capabilityIdWidth = (catalog: readonly FeatureDefinition[]): number => Math.max(
+  REPORT_COLUMN.capabilityId,
+  ...catalog.flatMap((definition) => definition.capabilities.map((capability) => capability.id.length + COLUMN_GAP)),
+);
+
 export const reportLines = (catalog: readonly FeatureDefinition[], states: FlagStates, capabilities: CapabilityStates = {}): string[] => [
   TEXT.reportHeader,
   ...catalog.flatMap((definition) => {
@@ -149,7 +155,7 @@ export const reportLines = (catalog: readonly FeatureDefinition[], states: FlagS
     const featureLine = TEXT.reportLine(definition.id, state.on ? TEXT.on : TEXT.off, state.source, state.reason, definition.description);
     const capabilityLines = definition.capabilities.map((capability) => {
       const capabilityState = capabilities[capability.id] ?? state;
-      return TEXT.capabilityLine(capability.id, capabilityState.on ? TEXT.on : TEXT.off, capabilityState.source, capabilityState.reason);
+      return TEXT.capabilityLine(capability.id, capabilityIdWidth(catalog), capabilityState.on ? TEXT.on : TEXT.off, capabilityState.source, capabilityState.reason);
     });
     return [featureLine, ...capabilityLines];
   }),

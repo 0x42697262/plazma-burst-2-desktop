@@ -66,6 +66,10 @@ test('the report lists every feature with its state, source and description', ()
   assert.equal(lines.length, CATALOG.length + CATALOG.flatMap((definition) => definition.capabilities).length + 1);
   assert.match(lines.find((line) => line.trim().startsWith('health.heal ')) ?? '', /^ {2}health\.heal\s+off\s+env$/, 'a capability under its feature');
   assert.match(lines.find((line) => line.startsWith('hooks ')) ?? '', /^hooks\s+off\s+env\s+hooks\/\*\.js/);
+  const capabilityIds = CATALOG.flatMap((definition) => definition.capabilities.map((capability) => capability.id));
+  for (const id of capabilityIds) assert.match(lines.find((line) => line.trim().startsWith(id + ' ')) ?? '', /\s(on|off)\s/, id + ' is apart from its state');
+  const stateColumns = new Set(lines.filter((line) => line.startsWith('  ')).map((line) => line.search(/\s(on|off)\s/)));
+  assert.equal(stateColumns.size, 1, 'the capability states line up');
 });
 
 test('features.json is versioned; ids the catalog does not know are kept apart', () => {
