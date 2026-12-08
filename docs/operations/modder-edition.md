@@ -40,7 +40,9 @@ Play; then the app downloads it into them.
 Not in the repository yet. The names they patch `scripts/spritesheets.js` by (the sprite
 sheet loader and the sky loader) are found by find-names
 ([find-names](find-names.md#sprite-sheets-the-high-resolution-hooks)), so a hook can use
-them. Until then, a replacement picture must keep the stock size.
+them. A local hook can read the stock size with `Script.imageSize` and find Sad Burst 2's
+hash-named loader with `Script.patch({ contains: [...] })` ([hooks](../features/hooks.md)).
+Until then, a replacement picture must keep the stock size.
 
 ## Where the folders are
 

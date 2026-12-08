@@ -13,14 +13,12 @@ deleting a file from `mods/` brings the original back.
 2. Put your file in the folder for its kind, with the same name: `mods/sounds/main_song.mp3`.
 3. Restart the app, or reload the game page. The terminal says `Mod sounds: main_song.mp3 replaces flash_export/sounds/main_song.mp3` once per file.
 
-With the bundled high-resolution hooks enabled, larger replacements for sprite
-sheets, sky frames and library pictures are drawn at their stock logical size
-on all three clients. Use a replacement scaled from that client's original
-image; Sad Burst 2 can have trimmed sheets whose stock dimensions differ from
-official PB2. The hooks measure the installed stock files and select the current
-loader scripts by their source structure, not their hashed names. Numbered
-custom skins use a different image/metadata format and are not resized by these
-hooks.
+A replacement picture must keep the stock size: the high-resolution hooks that draw a
+larger one at the stock size are not in the repository
+([modder edition](../operations/modder-edition.md#the-high-resolution-hooks)). A local
+hook can do it with `Script.imageSize`, which reads the stock picture's size, and
+`Script.patch({ contains: [...] })`, which finds a loader script by its source instead of
+its hashed name ([hooks](hooks.md)).
 
 At the first game request, the app creates any missing kind folder inside `mods/` and says how
 many files it found (`Mods: 3 files in mods (sounds 2, sky 1)`). It never creates `mods/`
