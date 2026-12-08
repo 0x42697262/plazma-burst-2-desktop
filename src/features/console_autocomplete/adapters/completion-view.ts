@@ -39,7 +39,7 @@ export function createCompletionView(panel: HTMLElement, input: HTMLInputElement
   function paintTyped(): boolean {
     const painter = painterOf();
     typed.textContent = '';
-    if (!painter) {
+    if (!painter || !valueOf()) {
       typed.textContent = valueOf();
       return false;
     }

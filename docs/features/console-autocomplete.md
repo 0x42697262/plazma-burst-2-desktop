@@ -33,6 +33,13 @@ subcommand its own, an option or argument the line of its `help` that names it, 
 its description and default. `fly sword -` shows `--inverse` with "cursor above you lifts
 you…". A history suggestion has none.
 
+## Colors while typing (`console_autocomplete.highlight`)
+The command of each step (the first word, and the first after each `;`) is green when it is
+a command or a setting key, red when it is not, and plain while the last word could still
+become one. Options (`--on`) are blue, quoted text yellow, `;` grey. The input's own text
+is made transparent and the colored copy is drawn over it, in the layer that holds the grey
+suggestion; the caret stays white.
+
 ## Turned off
 `PB2_FEATURES=-console_autocomplete`: no grey suggestion and no choices above the input.
 Tab does nothing (it still keeps the focus in the input), and Arrow Up/Down only walk the
