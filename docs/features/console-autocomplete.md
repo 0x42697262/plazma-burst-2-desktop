@@ -40,6 +40,18 @@ become one. Options (`--on`) are blue, quoted text yellow, `;` grey. The input's
 is made transparent and the colored copy is drawn over it, in the layer that holds the grey
 suggestion; the caret stays white.
 
+## History search (`console_autocomplete.search`)
+Ctrl+R searches the history for what is in the input, anywhere in the line and in any case:
+the newest matching line replaces the input, and a note above it says what is searched.
+Ctrl+R again goes to an older match; past the oldest the note says there is none. Typing
+ends the search, and the next Ctrl+R searches for the new text. An empty input searches
+every line.
+
+The page takes Ctrl+R before the app's View menu does, so it does not reload the game.
+Checked in Electron: a page that calls `preventDefault` on the Ctrl+R keydown gets no
+reload; one that does not is reloaded. Outside the console input, or with the capability
+off, Ctrl+R reloads as before.
+
 ## Turned off
 `PB2_FEATURES=-console_autocomplete`: no grey suggestion and no choices above the input.
 Tab does nothing (it still keeps the focus in the input), and Arrow Up/Down only walk the

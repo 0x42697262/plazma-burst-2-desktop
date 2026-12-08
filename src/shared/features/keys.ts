@@ -61,7 +61,7 @@ export const CAPABILITY_SEPARATOR = '.';
 export const capabilityId = (feature: FeatureId, name: string): string => feature + CAPABILITY_SEPARATOR + name;
 
 export const CAPABILITY = Object.freeze({
-  consoleAutocomplete: Object.freeze({ history: 'console_autocomplete.history', descriptions: 'console_autocomplete.descriptions', highlight: 'console_autocomplete.highlight' }),
+  consoleAutocomplete: Object.freeze({ history: 'console_autocomplete.history', descriptions: 'console_autocomplete.descriptions', highlight: 'console_autocomplete.highlight', search: 'console_autocomplete.search' }),
   login: Object.freeze({ site: 'login.site', accounts: 'login.accounts' }),
   diagnostics: Object.freeze({ capture: 'diagnostics.capture', show: 'diagnostics.show', send: 'diagnostics.send', login: 'diagnostics.login', cookies: 'diagnostics.cookies', ips: 'diagnostics.ips' }),
   p2pHost: Object.freeze({ status: 'p2p_host.status', who: 'p2p_host.who', kick: 'p2p_host.kick', tell: 'p2p_host.tell', say: 'p2p_host.say', map: 'p2p_host.map', pause: 'p2p_host.pause', swap: 'p2p_host.swap', endround: 'p2p_host.endround', unbanall: 'p2p_host.unbanall', ping: 'p2p_host.ping', pingAction: 'p2p_host.ping_action', minReputation: 'p2p_host.min_reputation', stop: 'p2p_host.stop', start: 'p2p_host.start', restart: 'p2p_host.restart' }),
