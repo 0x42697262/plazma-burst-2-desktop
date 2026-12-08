@@ -13,7 +13,7 @@ test('offers command names, setting keys, registered subcommands and ordered fly
   assert.ok(complete('fl').some(choice => choice.value === 'fly '));
   assert.ok(complete('set fly_sweep_a').some(choice => choice.value === 'set fly_sweep_aim '));
   assert.ok(complete('vars g').some(choice => choice.value === 'vars get '));
-  assert.deepEqual(complete('fly sword -').slice(0, 4), [
+  assert.deepEqual(complete('fly sword -').slice(0, 4).map(({ value, suffix }) => ({ value, suffix })), [
     { value: 'fly sword --inverse ', suffix: '-inverse' },
     { value: 'fly sword --plain ', suffix: '-plain' },
     { value: 'fly sword --directional ', suffix: '-directional' },

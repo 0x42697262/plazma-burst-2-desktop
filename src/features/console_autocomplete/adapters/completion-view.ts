@@ -3,9 +3,11 @@ import { el } from '#console/kernel/ui/dom.ts';
 import { PANEL } from '#console/kernel/ui/keys.ts';
 import type { CompletionDirection, InputCompleter } from '#console/kernel/ports/completer.ts';
 import { complete, type Completion } from '../services/complete.ts';
+import { describe, extraChoices, handledKey, painterOf, type ViewControl } from '../services/extensions.ts';
 import { moveSelection } from '../domain/selection.ts';
+import { uniqueChoices } from '../domain/choices.ts';
 import { VISIBLE_CHOICES } from '../constants.ts';
-import { ARIA_HIDDEN, SHOWN_DISPLAY, EVENT, GHOST_STYLE, ELEMENT_ID, ITEM_STYLE, LIST_STYLE, scrollOffset } from '../keys.ts';
+import { ARIA_HIDDEN, DESCRIPTION_SEPARATOR, SHOWN_DISPLAY, EVENT, GHOST_STYLE, ELEMENT_ID, ITEM_STYLE, LIST_STYLE, NOTE_STYLE, TRANSPARENT, scrollOffset } from '../keys.ts';
 
 export function createCompletionView(panel: HTMLElement, input: HTMLInputElement): InputCompleter {
   const ghost = el('div', GHOST_STYLE);
@@ -14,55 +16,81 @@ export function createCompletionView(panel: HTMLElement, input: HTMLInputElement
   const ghostText = el('span', {});
   const typed = el('span', {});
   const suffix = el('span', { color: COLOR.muted });
-  ghostText.append(typed, suffix);
+  const description = el('span', { color: COLOR.hint });
+  ghostText.append(typed, suffix, description);
   ghost.append(ghostText);
   const list = el('div', LIST_STYLE);
   list.id = ELEMENT_ID.list;
   panel.append(ghost, list);
 
+  const inputColor = input.style.color;
+  const caretColor = input.style.caretColor;
   let choices: Completion[] = [];
   let selected = 0;
   let lastValue = '';
-  const atEnd = () => (input.selectionStart ?? input.value.length) === input.value.length && (input.selectionEnd ?? input.value.length) === input.value.length;
+  let noteText: string | null = null;
+  const valueOf = (): string => input.value ?? '';
+  const atEnd = () => (input.selectionStart ?? valueOf().length) === valueOf().length && (input.selectionEnd ?? valueOf().length) === valueOf().length;
+  const describedAs = (choice: Completion): string => {
+    const text = describe(choice);
+    return text ? DESCRIPTION_SEPARATOR + text : '';
+  };
+
+  function paintTyped(): boolean {
+    const painter = painterOf();
+    typed.textContent = '';
+    if (!painter) {
+      typed.textContent = valueOf();
+      return false;
+    }
+    for (const part of painter(valueOf())) typed.append(el('span', { color: part.color }, part.text));
+    return true;
+  }
 
   function show(): void {
     list.textContent = '';
-    const current = atEnd() ? choices[selected] : undefined;
-    ghost.style.display = current?.suffix ? SHOWN_DISPLAY : PANEL.hidden;
     list.style.display = PANEL.hidden;
-    if (!current) return;
-    typed.textContent = input.value;
-    suffix.textContent = current.suffix;
+    const current = atEnd() ? choices[selected] : undefined;
+    const painted = paintTyped();
+    input.style.color = painted ? TRANSPARENT : inputColor;
+    input.style.caretColor = painted ? COLOR.plain : caretColor;
+    suffix.textContent = current?.suffix ?? '';
+    description.textContent = current ? describedAs(current) : '';
+    ghost.style.display = painted || current?.suffix ? SHOWN_DISPLAY : PANEL.hidden;
     ghostText.style.transform = scrollOffset(input.scrollLeft || 0);
-    const alternatives = choices.slice(selected + 1, selected + VISIBLE_CHOICES);
+    if (noteText) list.append(el('div', { ...ITEM_STYLE, ...NOTE_STYLE, color: COLOR.title }, noteText));
+    const alternatives = current ? choices.slice(selected + 1, selected + VISIBLE_CHOICES) : [];
     for (const [offset, choice] of alternatives.entries()) {
       const item = el('div', { ...ITEM_STYLE, color: COLOR.hint }, choice.value.trimEnd());
+      const about = describedAs(choice);
+      if (about) item.append(el('span', { color: COLOR.muted }, about));
       item.addEventListener(EVENT.mouseDown, (event) => {
         event.preventDefault();
-        const choiceIndex = selected + offset + 1;
         input.focus();
-        selected = choiceIndex;
+        selected = selected + offset + 1;
         show();
       });
       list.append(item);
     }
-    if (alternatives.length) list.style.display = SHOWN_DISPLAY;
+    if (alternatives.length || noteText) list.style.display = SHOWN_DISPLAY;
   }
 
   function refresh(): void {
-    lastValue = input.value ?? '';
-    choices = complete(lastValue);
+    lastValue = valueOf();
+    noteText = null;
+    choices = uniqueChoices([...extraChoices(lastValue), ...complete(lastValue)]);
     selected = 0;
     show();
   }
 
   function sync(): void {
-    if ((input.value ?? '') !== lastValue) refresh();
+    if (valueOf() !== lastValue) refresh();
     else show();
   }
 
   function clear(): void {
-    lastValue = input.value ?? '';
+    lastValue = valueOf();
+    noteText = null;
     choices = [];
     selected = 0;
     show();
@@ -76,16 +104,48 @@ export function createCompletionView(panel: HTMLElement, input: HTMLInputElement
     return true;
   }
 
+  function setValue(value: string): void {
+    input.value = value;
+    input.selectionStart = input.selectionEnd = value.length;
+  }
+
   function accept(): boolean {
     sync();
     const current = atEnd() ? choices[selected] : undefined;
     if (!current) return false;
-    input.value = current.value;
-    input.selectionStart = input.selectionEnd = input.value.length;
+    setValue(current.value);
     refresh();
     return true;
   }
 
+  const control: ViewControl = {
+    value: valueOf,
+    atEnd,
+    current: () => {
+      sync();
+      return atEnd() ? choices[selected] : undefined;
+    },
+    accept,
+    replace: (value) => {
+      setValue(value);
+      refresh();
+    },
+    setValue: (value) => {
+      setValue(value);
+      lastValue = value;
+      choices = [];
+      selected = 0;
+      show();
+    },
+    note: (text) => {
+      noteText = text;
+      show();
+    },
+  };
+
+  input.addEventListener(EVENT.keyDown, (event: KeyboardEvent) => {
+    if (handledKey(event, control)) event.preventDefault();
+  });
   for (const event of [EVENT.input, EVENT.click, EVENT.focus]) input.addEventListener(event, refresh);
   for (const event of [EVENT.select, EVENT.keyup, EVENT.scroll]) input.addEventListener(event, sync);
   return { refresh, clear, move, accept };

@@ -5,8 +5,9 @@ import { OPTION_PREFIX } from '#console/kernel/core/keys.ts';
 import { SPACE, WORDS } from '#console/kernel/ui/keys.ts';
 import { ASSIGNMENT, OPTION, LAST_WORD, WORD } from '../keys.ts';
 import { QUOTES_PER_PAIR } from '../constants.ts';
+import type { Completion } from '../domain/types.ts';
 
-export type Completion = { value: string; suffix: string };
+export type { Completion };
 
 function documentedOptions(command: Command): string[] {
   const labels = [command.ownUsage ?? command.usage ?? '', ...(command.help?.args ?? []).map(([label]) => label)];
@@ -74,7 +75,7 @@ function completeLine(value: string, allowEmpty: boolean): Completion[] {
   const nested = nestedInput(value, previous);
   if (nested) {
     if (nested.closed) return [];
-    return completeLine(nested.line, true).map(choice => ({ value: nested.prefix + choice.value, suffix: choice.suffix }));
+    return completeLine(nested.line, true).map(choice => ({ ...choice, value: nested.prefix + choice.value }));
   }
   const [command, ...args] = previous;
   const pool = command === undefined ? [...runWords(), ...keysOn()] : argumentPool(command, findRunnable(command), args, token);
@@ -82,7 +83,7 @@ function completeLine(value: string, allowEmpty: boolean): Completion[] {
   const extensions = words.filter((word) => word.toLowerCase() !== token);
   const exact = words.filter((word) => word.toLowerCase() === token);
   return [...extensions, ...exact].map((word) => ({
-    value: prefix + word + (word.endsWith(ASSIGNMENT) ? '' : SPACE), suffix: word.slice(typed.length),
+    value: prefix + word + (word.endsWith(ASSIGNMENT) ? '' : SPACE), suffix: word.slice(typed.length), word, before: previous,
   })).filter(choice => choice.value !== value);
 }
 

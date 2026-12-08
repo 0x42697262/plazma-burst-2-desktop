@@ -20,10 +20,18 @@ again. Arbitrary numbers and text can still be typed directly. The same
 completion works for commands inside quoted and unquoted binds (including
 profile binds and profile onload commands).
 
+## History suggestions (`console_autocomplete.history`)
+Like fish: once you type, the newest line in the history that starts with what you typed
+comes first, as the grey suggestion. Right arrow or End (with the caret at the end)
+accepts it all; Ctrl+Right or Alt+Right accepts its next word. Tab and Arrow Up/Down work
+on it like on any other choice. The history is stored already masked (a `servers` password
+is never in it), so a suggestion never shows a hidden password. Matching is case-sensitive.
+
 ## Turned off
 `PB2_FEATURES=-console_autocomplete`: no grey suggestion and no choices above the input.
 Tab does nothing (it still keeps the focus in the input), and Arrow Up/Down only walk the
-history.
+history. With only `-console_autocomplete.history`, the suggestions come from
+the commands alone and Right/End move the caret as usual.
 
 ## How it works
 - The panel offers its input through a port, `src/console/kernel/ports/completer.ts`
@@ -36,5 +44,7 @@ history.
   (`bind`, `profile bind`, `profile onload`) completes the command it holds.
 - `adapters/completion-view.ts` draws the grey suffix and the list, and answers the
   panel's `move`, `accept`, `refresh` and `clear`.
+- A capability adds to the view through `services/extensions.ts`: choices before the
+  commands' (`provideChoiceSource`), keys (`provideKeyAction`), descriptions and colors.
 - Each command keeps its own `complete` and `commandArg` in its feature; they are data and
   need no flag.
