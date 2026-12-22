@@ -68,7 +68,7 @@ export const CAPABILITY = Object.freeze({
   triggers: Object.freeze({ list: 'triggers.list', history: 'triggers.history', find: 'triggers.find', run: 'triggers.run', exec: 'triggers.exec', actions: 'triggers.actions', regions: 'triggers.regions', regionsRun: 'triggers.regions_run', vars: 'triggers.vars', varsSet: 'triggers.vars_set', varsSync: 'triggers.vars_sync', logic: 'triggers.logic', logicShow: 'triggers.logic_show', logicTree: 'triggers.logic_tree' }),
   serverList: Object.freeze({ list: 'server_list.list', connect: 'server_list.connect', add: 'server_list.add', edit: 'server_list.edit', remove: 'server_list.remove', fingerprint: 'server_list.fingerprint', page: 'server_list.page' }),
   profiles: Object.freeze({ status: 'profiles.status', list: 'profiles.list', show: 'profiles.show', use: 'profiles.use', set: 'profiles.set', bind: 'profiles.bind', onload: 'profiles.onload', delete: 'profiles.delete' }),
-  movelog: Object.freeze({ record: 'movelog.record', files: 'movelog.files' }),
+  movelog: Object.freeze({ record: 'movelog.record', files: 'movelog.files', replay: 'movelog.replay' }),
   netlog: Object.freeze({ status: 'netlog.status', show: 'netlog.show', runs: 'netlog.runs', all: 'netlog.all', record: 'netlog.record', state: 'netlog.state' }),
   scanBypass: Object.freeze({ status: 'scan_bypass.status', checks: 'scan_bypass.checks' }),
   fingerprint: Object.freeze({ run: 'fingerprint.run', list: 'fingerprint.list' }),

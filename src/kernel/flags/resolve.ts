@@ -101,7 +101,7 @@ function resolveCapabilities({ catalog, featureStates, edition, fileOverrides, e
     const feature = featureStates[capability.feature];
     if (!feature.on) states.set(capability.id, stateOf(false, feature.source, feature.reason ?? TEXT.featureOff(capability.feature)));
     else if (!isInEdition(capability.id)) states.set(capability.id, stateOf(false, FLAG_SOURCE.edition, TEXT.notInEditionReason));
-    else states.set(capability.id, stateOf(true, FLAG_SOURCE.default));
+    else states.set(capability.id, stateOf(capability.defaultOn, FLAG_SOURCE.default));
   }
   const apply = (id: string, on: boolean, source: FlagSource, where: string): void => {
     const current = states.get(id);

@@ -5,6 +5,7 @@ import type { CapabilityDefinition, FeatureDefinition } from './types.ts';
 type FeatureSpec = Partial<Omit<FeatureDefinition, 'id' | 'owner' | 'description' | 'capabilities'>> & {
   capabilities?: Readonly<Record<string, readonly string[]>>;
   modules?: Readonly<Record<string, string>>;
+  capabilitiesOff?: readonly string[];
 };
 
 const LOCAL_AND_SERVER: readonly Mode[] = Object.freeze([MODE.local, MODE.server]);
@@ -13,12 +14,14 @@ const LOBBY_SERVER_ONLY: readonly Mode[] = Object.freeze([MODE.lobby]);
 const ONLY_OFFICIAL: readonly ClientId[] = Object.freeze([CLIENT.sadburst, CLIENT.sadburstErich5]);
 const NEEDS_CONSOLE: readonly FeatureId[] = Object.freeze([FEATURE.devConsole]);
 
-const capabilitiesOf = (feature: FeatureId, needs: Readonly<Record<string, readonly string[]>>, modules: Readonly<Record<string, string>>): CapabilityDefinition[] =>
-  Object.entries(needs).map(([id, requires]) => Object.freeze({ id, feature, module: modules[id] ?? id.slice(feature.length + CAPABILITY_SEPARATOR.length), requires: Object.freeze([...requires]) }));
+const capabilitiesOf = (feature: FeatureId, needs: Readonly<Record<string, readonly string[]>>, modules: Readonly<Record<string, string>>, off: readonly string[]): CapabilityDefinition[] =>
+  Object.entries(needs).map(([id, requires]) => Object.freeze({
+    id, feature, module: modules[id] ?? id.slice(feature.length + CAPABILITY_SEPARATOR.length), requires: Object.freeze([...requires]), defaultOn: !off.includes(id),
+  }));
 
 const noNeeds = (ids: Readonly<Record<string, string>>): Readonly<Record<string, readonly string[]>> => Object.fromEntries(Object.values(ids).map((id) => [id, []]));
 
-const define = (id: FeatureId, { capabilities = {}, modules = {}, ...spec }: FeatureSpec = {}): FeatureDefinition => Object.freeze({
+const define = (id: FeatureId, { capabilities = {}, modules = {}, capabilitiesOff = [], ...spec }: FeatureSpec = {}): FeatureDefinition => Object.freeze({
   id,
   defaultOn: true,
   availableIn: ALL_MODES,
@@ -28,7 +31,7 @@ const define = (id: FeatureId, { capabilities = {}, modules = {}, ...spec }: Fea
   owner: FEATURE_OWNER,
   description: FEATURE_DESCRIPTION[id],
   ...spec,
-  capabilities: Object.freeze(capabilitiesOf(id, capabilities, modules)),
+  capabilities: Object.freeze(capabilitiesOf(id, capabilities, modules, capabilitiesOff)),
 });
 
 const consoleFeature = (id: FeatureId, spec: FeatureSpec = {}): FeatureDefinition => define(id, { requires: NEEDS_CONSOLE, ...spec });
@@ -66,7 +69,11 @@ export const CATALOG: readonly FeatureDefinition[] = Object.freeze([
   consoleFeature(FEATURE.fps),
   consoleFeature(FEATURE.screenshot, { capabilities: { [CAPABILITY.screenshot.screenshot]: [], [CAPABILITY.screenshot.key]: [CAPABILITY.screenshot.screenshot] } }),
   consoleFeature(FEATURE.netlog, { capabilities: { [CAPABILITY.netlog.status]: [], [CAPABILITY.netlog.show]: [], [CAPABILITY.netlog.runs]: [], [CAPABILITY.netlog.record]: [], [CAPABILITY.netlog.all]: [CAPABILITY.netlog.record], [CAPABILITY.netlog.state]: [CAPABILITY.netlog.record] } }),
-  consoleFeature(FEATURE.movelog, { availableIn: LOCAL_AND_SERVER, capabilities: noNeeds(CAPABILITY.movelog) }),
+  consoleFeature(FEATURE.movelog, {
+    availableIn: LOCAL_AND_SERVER,
+    capabilities: { [CAPABILITY.movelog.record]: [], [CAPABILITY.movelog.files]: [], [CAPABILITY.movelog.replay]: [CAPABILITY.movelog.record] },
+    capabilitiesOff: [CAPABILITY.movelog.replay],
+  }),
   consoleFeature(FEATURE.fingerprint, { availableIn: LOCAL_AND_SERVER, capabilities: noNeeds(CAPABILITY.fingerprint) }),
   define(FEATURE.lobbyTaskGuard, { availableIn: LOCAL_ONLY }),
   consoleFeature(FEATURE.scanBypass, { availableIn: LOCAL_AND_SERVER, capabilities: noNeeds(CAPABILITY.scanBypass) }),

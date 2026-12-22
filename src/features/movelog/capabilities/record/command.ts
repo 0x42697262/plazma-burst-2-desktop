@@ -13,7 +13,7 @@ import { RECORD_TEXT as TEXT } from './text.ts';
 type SettingsStore = { effective(key: string): unknown };
 const store = settings as unknown as SettingsStore;
 
-const START_FLAGS: readonly string[] = Object.freeze([START_OPTION.keep]);
+const START_FLAGS: readonly string[] = Object.freeze([START_OPTION.keep, START_OPTION.replay]);
 const START_VALUES: Readonly<Record<string, number>> = Object.freeze({ [START_OPTION.only]: 1, [START_OPTION.except]: 1 });
 
 function stateLine(): string {
@@ -31,6 +31,7 @@ function showStatus(args: readonly string[]): void {
     print(TEXT.file(status.file), COLOR.hint);
     print(TEXT.size(SIZE_TEXT.size(status.written), SIZE_TEXT.size(status.made), status.frames), COLOR.hint);
     print(TEXT.players(status.players, String(Math.round(status.recordsPerSecond)), TEXT.roles[status.role ?? 0] ?? NAMES_TEXT.none), COLOR.hint);
+    if (status.replay) print(TEXT.replayOn, COLOR.hint);
   } else if (status.file) {
     print(TEXT.lastFile(status.file, SIZE_TEXT.size(status.made)), COLOR.hint);
   }
@@ -52,9 +53,11 @@ function start(args: readonly string[]): void {
   if (rest.length) throw new Error(SIZE_TEXT.usage(TEXT.start.usage));
   const filter = filterOf(values, options);
   const keep = options.has(START_OPTION.keep);
-  const state = recorder.start({ keep, filter });
+  const replay = options.has(START_OPTION.replay);
+  const state = recorder.start({ keep, filter, replay });
   if (state === RECORDING_STATE.waiting) print(TEXT.waiting(showFilter(filter)), COLOR.ok);
   else print(TEXT.started(keep, showFilter(filter)), COLOR.ok);
+  if (replay) print(TEXT.replayOn, COLOR.hint);
 }
 
 function stop(args: readonly string[]): void {

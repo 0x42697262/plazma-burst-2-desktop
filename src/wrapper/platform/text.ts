@@ -8,6 +8,7 @@ export const INDEX_TEXT = Object.freeze({
   joinNotPrepared: 'Private server: could not prepare index.html (no <script> tag); not serving it',
   hostNotPrepared: 'Dedicated host: could not prepare index.html (no <script> tag or no scripts/flash.js); not serving it',
   traceSilent: 'Verbose: scripts/flash.js not found in index.html; the game\'s trace() stays silent',
+  firstScriptNotInjected: 'Replay capture: index.html has no <script> tag; the clocks and random values are not noted',
 });
 
 export const FILES_TEXT = Object.freeze({

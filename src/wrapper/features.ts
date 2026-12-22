@@ -1,6 +1,7 @@
 import type { WrapperParts } from './feature-parts.ts';
 import { netlogWrapper } from '#features/netlog/wrapper.ts';
 import { movelogWrapper } from '#features/movelog/wrapper.ts';
+import { movelogReplayPart } from '#features/movelog/wrapper.ts';
 import { fingerprintWrapper } from '#features/fingerprint/wrapper.ts';
 import { networkSaveWrapper } from '#features/network_save/wrapper.ts';
 import { screenshotWrapper } from '#features/screenshot/wrapper.ts';
@@ -18,6 +19,7 @@ import { userFoldersPart } from '#features/user_folders/wrapper.ts';
 export const WRAPPER_PARTS: WrapperParts = Object.freeze({
   netlogWrapper,
   movelogWrapper,
+  movelogReplayPart,
   fingerprintWrapper,
   networkSaveWrapper,
   screenshotWrapper,

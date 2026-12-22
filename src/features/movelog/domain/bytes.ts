@@ -1,4 +1,4 @@
-import { GROWTH_FACTOR, I16_MAX, I16_MIN, I8_MAX, I8_MIN, STRING_BYTES_MAX, U16_MAX, U32_MAX, U8_MAX, WRITER_START_BYTES } from '../constants.ts';
+import { GROWTH_FACTOR, I16_MAX, I16_MIN, I8_MAX, I8_MIN, STRING_BYTES_MAX, U16_MAX, U32_MAX, U8_MAX, VARINT_BASE, WRITER_START_BYTES } from '../constants.ts';
 import { DOMAIN_TEXT } from '../text.ts';
 
 const encoder = new TextEncoder();
@@ -61,7 +61,24 @@ export class ByteWriter {
     return this.u16(bytes.length).bytes(bytes);
   }
 
+  varint(value: number): this {
+    let rest = Math.max(0, Math.floor(value));
+    while (rest >= VARINT_BASE) {
+      this.u8((rest % VARINT_BASE) + VARINT_BASE);
+      rest = Math.floor(rest / VARINT_BASE);
+    }
+    return this.u8(rest);
+  }
+
   setU32At(offset: number, value: number): void { this.#view.setUint32(offset, value, true); }
+
+  slice(from: number, to: number = this.#length): Uint8Array { return this.#buffer.slice(from, Math.min(to, this.#length)); }
+
+  reset(): void {
+    this.#buffer = new Uint8Array(WRITER_START_BYTES);
+    this.#view = new DataView(this.#buffer.buffer);
+    this.#length = 0;
+  }
 
   done(): Uint8Array { return this.#buffer.slice(0, this.#length); }
 }
@@ -100,4 +117,16 @@ export class ByteReader {
   }
 
   string(): string { return decoder.decode(this.bytes(this.u16())); }
+
+  varint(): number {
+    let value = 0;
+    let scale = 1;
+    for (;;) {
+      const byte = this.u8();
+      value += (byte % VARINT_BASE) * scale;
+      if (byte < VARINT_BASE) return value;
+      scale *= VARINT_BASE;
+      if (scale > Number.MAX_SAFE_INTEGER) throw new RangeError(DOMAIN_TEXT.badVarint(this.#offset));
+    }
+  }
 }

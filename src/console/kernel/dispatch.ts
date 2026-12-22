@@ -1,6 +1,7 @@
 import { stringOf } from '#kernel/text/text-of.ts';
 import { print } from './ui/log.ts';
 import { COLOR } from './core/keys.ts';
+import { asTool } from './core/tool-time.ts';
 import { plural, isHelpArg } from './core/words.ts';
 import { game } from './game/bindings.ts';
 import { specOf, resolveKey, keyClientOnly, unphrase } from './state/schema.ts';
@@ -12,6 +13,24 @@ import { ANONYMOUS_FRAME, CHAIN_SEPARATOR, KEY_TYPE, MODIFIERS_ONLY, QUOTE, WHIT
 import { DISPATCH_TEXT as TEXT } from './commands/text.ts';
 
 type Extra = { source?: string; chained?: boolean };
+type CommandListener = (line: string) => void;
+
+const commandListeners = new Set<CommandListener>();
+
+export function onCommandRun(listener: CommandListener): () => void {
+  commandListeners.add(listener);
+  return () => { commandListeners.delete(listener); };
+}
+
+function tellCommandListeners(line: string): void {
+  for (const listener of commandListeners) {
+    try {
+      listener(line);
+    } catch {
+      continue;
+    }
+  }
+}
 
 function keyArgOf(words: readonly string[]): number | undefined {
   const command = findRunnable(words[0]);
@@ -120,6 +139,10 @@ export function maskLine(line: unknown): string {
 }
 
 export function run(line: unknown, source?: string): void {
+  asTool(() => { runAsTool(line, source); });
+}
+
+function runAsTool(line: unknown, source?: string): void {
   const text = stringOf(line || '').trim();
   if (!text) return;
   if (new Error().stack?.includes(ANONYMOUS_FRAME)) {
@@ -131,6 +154,7 @@ export function run(line: unknown, source?: string): void {
     answerProtection(text);
     return;
   }
+  tellCommandListeners(maskLine(text));
   const parts = splitCommands(text);
   for (let index = 0; index < parts.length; index++) {
     const part = parts[index] ?? '';

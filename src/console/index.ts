@@ -3,6 +3,7 @@ import { print, TAG } from './kernel/ui/log.ts';
 import { buildPanel, updateStatus, updateStatusIfOpen, openPanel, closePanel, onKeyDownCapture, onKeyUpCapture, onMouseDownCapture, onMouseUpCapture, releaseHolds } from './kernel/ui/panel.ts';
 import { COLOR } from './kernel/core/keys.ts';
 import { errorBudget } from './kernel/core/guard.ts';
+import { asTool, asToolHandler } from './kernel/core/tool-time.ts';
 import { plural } from './kernel/core/words.ts';
 import { SERVER } from './kernel/core/mode.ts';
 import { game } from './kernel/game/bindings.ts';
@@ -41,8 +42,10 @@ const featureFrame = featureFrameHooks(features);
 useOverrides(featureOverrides(features));
 
 function onFrame(): void {
-  for (const hook of featureFrame) frameGuard(hook.name, hook.run);
-  frameGuard(FRAME_GUARD_LABEL, applyOverrides);
+  asTool(() => {
+    for (const hook of featureFrame) frameGuard(hook.name, hook.run);
+    frameGuard(FRAME_GUARD_LABEL, applyOverrides);
+  });
 }
 
 function printLoaded(source: LoadSource): void {
@@ -57,11 +60,11 @@ function start(source: LoadSource): void {
   buildPanel();
   onActiveChange(updateStatus);
   game.onEnterFrame(onFrame);
-  document.addEventListener(KEY_DOWN_EVENT, onKeyDownCapture, true);
-  document.addEventListener(KEY_UP_EVENT, onKeyUpCapture, true);
-  document.addEventListener(MOUSE_DOWN_EVENT, onMouseDownCapture, true);
-  document.addEventListener(MOUSE_UP_EVENT, onMouseUpCapture, true);
-  globalThis.addEventListener(BLUR_EVENT, releaseHolds);
+  document.addEventListener(KEY_DOWN_EVENT, asToolHandler(onKeyDownCapture), true);
+  document.addEventListener(KEY_UP_EVENT, asToolHandler(onKeyUpCapture), true);
+  document.addEventListener(MOUSE_DOWN_EVENT, asToolHandler(onMouseDownCapture), true);
+  document.addEventListener(MOUSE_UP_EVENT, asToolHandler(onMouseUpCapture), true);
+  globalThis.addEventListener(BLUR_EVENT, asToolHandler(releaseHolds));
   updateStatus();
   if (!SERVER) print(TEXT.banner(CLIENT_TITLE), COLOR.bright);
   if (namesMissing.length) {
@@ -71,10 +74,10 @@ function start(source: LoadSource): void {
   }
   printLoaded(source);
   printProblems();
-  setInterval(updateStatusIfOpen, STATUS_EVERY_MS);
+  setInterval(asToolHandler(updateStatusIfOpen), STATUS_EVERY_MS);
   for (const tick of featureTicks(features)) {
     const guard = errorBudget(tick.errorsShown, reportError);
-    setInterval(() => { guard(tick.name, () => { tick.run(); }); }, tick.everyMs);
+    setInterval(() => { asTool(() => { guard(tick.name, () => { tick.run(); }); }); }, tick.everyMs);
   }
   for (const feature of features) feature.start?.();
 }

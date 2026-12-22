@@ -1,7 +1,9 @@
-# The movement log, format v1
+# The movement log, format v2
 
 The file the `movelog` feature writes ([movelog](../features/movelog.md)): every recorded player's movement
-and inputs, once per game frame. This page is the source of truth for the
+and inputs, once per game frame. A replay recording (`movelog start --replay`) also holds what a replay
+needs to run the unmodified game again with the same inputs: the random seed, every clock read, every
+received network message and every console command, in order. This page is the source of truth for the
 format; the writer and the reader in `src/features/movelog/domain/` follow it.
 
 Binary, not compressed, little-endian throughout. File name:
@@ -20,13 +22,15 @@ start in the same second on the same map get `-2`, `-3` … before the extension
 | u32, i32 | 4 | unsigned, signed |
 | f64 | 8 | IEEE 754 double |
 | string | 2 + n | u16 byte length n, then n bytes of UTF-8. Longer text is cut at 65535 bytes |
+| varint | 1 to 8 | unsigned LEB128: 7 bits a byte, low bits first, the top bit set on every byte but the last; up to 2^53 |
+| zigzag | | a signed whole number as an unsigned one: 0, −1, 1, −2 … become 0, 1, 2, 3 … |
 
 ## File
 
 | Bytes | Value |
 |---|---|
 | 5 | magic, ASCII `PB2ML` (Plazma Burst 2 movement log) |
-| 1 | format version, u8 = 1 |
+| 1 | format version, u8 = 2 |
 | … | chunks, to the end of the file |
 
 ## Chunks
@@ -44,6 +48,8 @@ start in the same second on the same map get `-2`, `-3` … before the extension
 | 3 | PLAYER | when a slot gets a player, before that slot's first record |
 | 4 | FRAME | once per recorded game frame |
 | 5 | EVENT | when something happens |
+| 6 | REPLAY | replay recordings only: once, right after HEADER |
+| 7 | STREAM | replay recordings only: the stream from page load (frame 0xFFFFFFFF), then one per frame that has entries |
 
 A reader:
 - skips a chunk whose type it does not know, by its length;
@@ -195,8 +201,85 @@ each player, [protocol-state](../research/protocol-state.md#on-the-receiver)).
 | 5 | mark: a label typed with `movelog mark` | label string |
 | 6 | teleport: a slot's record carries an absolute position because it moved more than 400 px | slot u8 |
 | 7 | end of recording | none |
+| 8 | command: a console command line run while recording (replay recordings only), masked as the console echoes it | line string |
 
 An event comes after the FRAME chunk of its frame. A file without an end event was cut short.
+
+## Replay recordings
+
+Version 2 adds the chunks below. A recording made without `--replay` has neither, and is a version 1
+file in all but its version byte. A version 2 reader reads version 1 files.
+
+### REPLAY (type 6)
+
+| Field | Type | Meaning |
+|---|---|---|
+| seed | u32 | the V8 `--random-seed` the app gave the game's renderer at start, chosen from `crypto.randomInt` each run |
+| first random count | u8 | n, at most 20 |
+| first random values | n × f64 | the first n values `Math.random()` returned in this page, as the game got them |
+| random calls before | f64 | how many `Math.random()` calls came before the stream's first entry: 0 when the stream starts at page load |
+| complete | u8 | 1 when the stream starts at page load; 0 when the app dropped its start (over 32 MB, see below) |
+| stock | u8 | what was not the stock game when the recording started, see [Stock](#stock) |
+| settings | string | the console settings that differ from their defaults, `key=value` joined by `; `, keys sorted |
+
+With the seed, a fresh page's `Math.random()` gives the same values in the same order, so the
+random calls are counted, not stored. The first values let a replay check that the seed took.
+
+### STREAM (type 7)
+
+| Field | Type | Meaning |
+|---|---|---|
+| frame | u32 | the recording's frame this chunk belongs to; 0xFFFFFFFF for the stream before the first frame |
+| flags | u8 | bit 0: restart, see below |
+| entries | … | to the end of the chunk |
+
+The STREAM chunk of frame N holds, in order, everything since the previous frame's chunk: the
+game's clock reads, its random calls, the network messages it received and the console commands
+run. It comes before frame N's FRAME chunk. The first STREAM chunks (frame 0xFFFFFFFF) hold
+everything from page load to the start of the recording; a long one is split into chunks of up to
+1 MB, each ending at an entry. A frame with no entries has no STREAM chunk.
+
+Read the entries of every STREAM chunk in file order as one stream. The last `Date.now` value and the
+last `performance.now` value start at 0 at the start of the file and at a chunk with the restart flag.
+A restart means entries were lost just before this chunk: the app dropped the stream it kept because it
+went over 32 MB.
+
+#### Entries
+
+Each entry starts with one byte: bits 0-2 are the kind, bits 3-7 a small value 0…30; 31 means the
+value follows as a varint.
+
+| Kind | Entry | Value | Then |
+|---|---|---|---|
+| 0 | `Date.now()` returned the same value as the last one, value times | the count | none |
+| 1 | `Date.now()` | zigzag of the change from the last `Date.now` value | none |
+| 2 | `performance.now()`, not in whole microseconds | 0 | f64, the value |
+| 3 | `Math.random()` called by the game, value times in a row | the count | none |
+| 4 | `Math.random()` called by the app's own code, value times in a row | the count | none |
+| 5 | a network message received | the connection number: 1 for the first connection that received anything in this page, 2 for the next … | varint byte length, then the packet as UTF-8 |
+| 6 | `performance.now()` in whole microseconds | zigzag of the change, in µs, from the last `performance.now` value | none |
+| 7 | a console command run | 0 | varint byte length, then the line as UTF-8, masked as the console echoes it |
+
+A message is the packet string exactly as the game's connection received it (`connRecv`, `$AoH1e`
+in v1769098419, `connection.js:763`), before the game handles it, with the parts netlog hides
+replaced by `‹redacted›` ([netlog](../features/netlog.md#secrets-are-never-written)). A packet with no
+such part is stored byte for byte.
+
+Reads the app's own code makes while it runs its frame hooks, ticks, input handlers and console
+commands are left out, because the game never sees them; its random calls are kept as kind 4,
+because they move the random sequence on.
+
+### Stock
+
+| Bit | Meaning |
+|---|---|
+| 0 | the `hooks` feature was on (a hook may change the game's scripts) |
+| 1 | the `mods` feature was on (a mod may replace the game's files) |
+| 2 | console settings differ from their defaults (listed in `settings`) |
+| 3 | the `lobby_task_guard` feature was on: on a private server it changes `RELIABLE_TASK` messages before the game runs them; the file holds them as received |
+| 4-7 | reserved, 0 |
+
+A value of 0 is the stock game. Commands are in the stream and as events.
 
 ## Filter
 
@@ -231,6 +314,12 @@ relative to other players or to the map, speeds, accelerations. The map itself i
 file (`data/maps/<map id>.xml`).
 
 ## Size
+
+Replay recordings: measured with `npm run smoke` on `jeka01-selfboost` at 60 FPS, singleplayer, 34.6 s,
+2080 frames: 279 KB, of which 55 KB is the stream from page load. Without it, about 380 KB a
+minute: 270 KB a minute of stream (about 2000 `Date.now` and 500 `performance.now` reads a second)
+and the frames. Multiplayer adds the received messages and the other players' records, an estimated
+0.5 to 1 MB a minute in all.
 
 At 60 FPS a frame costs 18 bytes (chunk head and FRAME fields), about 1.1 KB a second. A moving
 player adds about 10 to 20 bytes a frame (position change, velocity, often aim); a keyframe is

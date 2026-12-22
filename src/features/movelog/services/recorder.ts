@@ -1,4 +1,6 @@
-import { EVENT_TAG, FRAME_FLAG_BIT, MILLISECONDS_PER_SECOND, NO_GUN, NO_SLOT, PENDING_BYTES_MAX, ROLE, STEP_SCALE, type Role } from '../constants.ts';
+import {
+  EVENT_TAG, FRAME_FLAG_BIT, MILLISECONDS_PER_SECOND, NO_GUN, NO_SLOT, PENDING_BYTES_MAX, PREAMBLE_FRAME, ROLE, SEND_BYTES_MAX, STEP_SCALE, STREAM_CHUNK_BYTES_MAX, STREAM_FLAG_BIT, type Role,
+} from '../constants.ts';
 import { RECORDING_STATE, type RecordingState } from '../keys.ts';
 import { RECORDER_TEXT } from '../text.ts';
 import { clampU16, joinBytes } from '../domain/bytes.ts';
@@ -8,7 +10,10 @@ import { EVERYONE, describeFilter, passesFilter, type Filter } from '../domain/f
 import { loginHash } from '../domain/login-hash.ts';
 import { isDeadReading, sampleOf, type CharacterReading } from '../domain/sample.ts';
 import { recordingIdOf, scopeKeyOf } from '../domain/scope.ts';
-import { eventChunk, fileStart, frameChunks, headerChunk, playerChunk, stringChunk } from '../domain/writer.ts';
+import { eventChunk, fileStart, frameChunks, headerChunk, playerChunk, replayChunk, streamChunk, stringChunk } from '../domain/writer.ts';
+import { splitAtEntries } from '../domain/stream.ts';
+import type { ReplayTap } from '../adapters/replay-tap.ts';
+import type { StockState } from '../domain/stock.ts';
 
 export type MovelogGame = Readonly<{
   inLevel(): boolean;
@@ -36,15 +41,20 @@ export type ChunkSink = Readonly<{
 
 export type RecorderSettings = Readonly<{ auto(): boolean; maps(): readonly string[] }>;
 
+export type ReplaySource = Readonly<{ tap(): ReplayTap | null; stock(): StockState }>;
+
 export type RecorderDeps = Readonly<{
   game: MovelogGame;
   sink: ChunkSink;
   settings: RecorderSettings;
   now(): number;
   onPageHide(handler: () => void): void;
+  replay?: ReplaySource | null;
 }>;
 
-export type StartOptions = Readonly<{ keep: boolean; filter: Filter }>;
+export type StartOptions = Readonly<{ keep: boolean; filter: Filter; replay?: boolean }>;
+
+type StreamCursor = { tap: ReplayTap; epoch: number; offset: number };
 
 type Outbox = { id: string; mapId: string; pending: Uint8Array[]; pendingBytes: number; inFlight: boolean; file: string | null; made: number; written: number; closed: boolean; error: string | null };
 
@@ -68,6 +78,7 @@ type Session = {
   rateStart: number;
   rateCount: number;
   rate: number;
+  stream: StreamCursor | null;
 };
 
 export type RecorderStatus = Readonly<{
@@ -84,13 +95,14 @@ export type RecorderStatus = Readonly<{
   frames: number;
   dropped: number;
   error: string | null;
+  replay: boolean;
 }>;
 
 export type StopResult = Readonly<{ file: string | null; made: number }>;
 
 const samePlayer = (first: PlayerKey, second: PlayerKey): boolean => first.login === second.login && first.nickname === second.nickname && first.team === second.team && first.isLocal === second.isLocal;
 
-export function createRecorder({ game, sink, settings, now, onPageHide }: RecorderDeps) {
+export function createRecorder({ game, sink, settings, now, onPageHide, replay = null }: RecorderDeps) {
   let session: Session | null = null;
   let armed: StartOptions | null = null;
   let lastAutoScope: string | null = null;
@@ -120,18 +132,51 @@ export function createRecorder({ game, sink, settings, now, onPageHide }: Record
     const presentFields = game.presentFields();
     const opened: Session = {
       outbox, options, startMs, frame: -1, encoder: createRecordEncoder(presentFields), strings: new Map(), stringsWritten: new Set(), players: new Map(), dead: new Map(),
-      scopeKey: scopeKey(), levelToken: game.levelToken(), paused: false, role, dropped: 0, rateStart: startMs, rateCount: 0, rate: 0,
+      scopeKey: scopeKey(), levelToken: game.levelToken(), paused: false, role, dropped: 0, rateStart: startMs, rateCount: 0, rate: 0, stream: null,
     };
     push(outbox, [fileStart(), headerChunk({
       gameBuild: game.gameBuild(), mapId, matchId: game.multiplayer() ? game.matchId() : '', role, ranked: game.ranked(), startTime: startMs,
       localSlot: role === ROLE.spectator ? NO_SLOT : game.localSlot(), filter: describeFilter(options.filter), presentFields,
     })]);
+    const tap = options.replay ? replay?.tap() ?? null : null;
+    if (tap && replay) opened.stream = openStream(outbox, tap, replay.stock());
     outboxes.add(outbox);
     session = opened;
     return opened;
   }
 
+  function streamChunks(frame: number, flags: number, bytes: Uint8Array): Uint8Array[] {
+    return splitAtEntries(bytes, STREAM_CHUNK_BYTES_MAX).map((part, index) => streamChunk({ frame, flags: index === 0 ? flags : 0, bytes: part }));
+  }
+
+  function openStream(outbox: Outbox, tap: ReplayTap, stock: StockState): StreamCursor {
+    const epoch = tap.epoch();
+    const preamble = tap.take(0);
+    push(outbox, [
+      replayChunk({ seed: tap.seed, firstRandoms: tap.firstRandoms(), randomCallsBefore: tap.randomCallsAtEpoch(), complete: epoch === 0, stock: stock.stock, settings: stock.settings }),
+      ...streamChunks(PREAMBLE_FRAME, 0, preamble),
+    ]);
+    return { tap, epoch, offset: preamble.length };
+  }
+
+  function writeStream(current: Session, frame: number): void {
+    const cursor = current.stream;
+    if (!cursor) return;
+    let flags = 0;
+    if (cursor.tap.epoch() !== cursor.epoch) {
+      cursor.epoch = cursor.tap.epoch();
+      cursor.offset = 0;
+      flags = bitOf(STREAM_FLAG_BIT.restart);
+    }
+    const bytes = cursor.tap.take(cursor.offset);
+    cursor.offset += bytes.length;
+    if (!bytes.length && !flags) return;
+    push(current.outbox, streamChunks(frame, flags, bytes));
+    if (current.outbox.pendingBytes > PENDING_BYTES_MAX) send(current.outbox);
+  }
+
   function close(closing: Session): void {
+    writeStream(closing, Math.max(0, closing.frame));
     push(closing.outbox, [eventChunk({ frame: Math.max(0, closing.frame), tag: EVENT_TAG.end })]);
     closing.outbox.closed = true;
     lastClosed = closing.outbox;
@@ -193,7 +238,7 @@ export function createRecorder({ game, sink, settings, now, onPageHide }: Record
       current.encoder.forget(slot);
       current.dead.delete(slot);
     }
-    if (current.outbox.pendingBytes > PENDING_BYTES_MAX) {
+    if (current.outbox.pendingBytes > PENDING_BYTES_MAX && !current.stream) {
       current.dropped++;
       forgetSlots(current);
       current.paused = true;
@@ -235,6 +280,7 @@ export function createRecorder({ game, sink, settings, now, onPageHide }: Record
     const current = session;
     if (!current) return;
     current.frame++;
+    writeStream(current, current.frame);
     if (!inLevel || !game.running()) {
       current.paused = true;
       return;
@@ -251,6 +297,7 @@ export function createRecorder({ game, sink, settings, now, onPageHide }: Record
 
   function start(options: StartOptions): RecordingState {
     if (session) throw new Error(RECORDER_TEXT.alreadyRecording);
+    if (options.replay && !replay?.tap()) throw new Error(RECORDER_TEXT.noReplayTap);
     if (!game.inLevel()) {
       if (!options.keep) throw new Error(RECORDER_TEXT.notInLevel);
       armed = options;
@@ -277,16 +324,34 @@ export function createRecorder({ game, sink, settings, now, onPageHide }: Record
     return at;
   }
 
+  function command(line: string): void {
+    if (!session?.stream) return;
+    push(session.outbox, [eventChunk({ frame: Math.max(0, session.frame), tag: EVENT_TAG.command, label: line })]);
+  }
+
+  function nextBody(outbox: Outbox): Uint8Array {
+    let count = 0;
+    let size = 0;
+    for (const part of outbox.pending) {
+      if (count && size + part.length > SEND_BYTES_MAX) break;
+      size += part.length;
+      count++;
+    }
+    const body = joinBytes(outbox.pending.splice(0, count));
+    outbox.pendingBytes -= body.length;
+    return body;
+  }
+
   function send(outbox: Outbox): void {
     if (outbox.inFlight || !outbox.pending.length) return;
-    const body = joinBytes(outbox.pending);
-    outbox.pending = [];
-    outbox.pendingBytes = 0;
+    const body = nextBody(outbox);
     outbox.inFlight = true;
+    let sent = false;
     sink.send(outbox.id, outbox.mapId, body).then(({ file }) => {
       outbox.file = file;
       outbox.written += body.length;
       outbox.error = null;
+      sent = true;
     }, (error: unknown) => {
       outbox.pending.unshift(body);
       outbox.pendingBytes += body.length;
@@ -294,6 +359,7 @@ export function createRecorder({ game, sink, settings, now, onPageHide }: Record
     }).finally(() => {
       outbox.inFlight = false;
       if (outbox.closed && !outbox.pending.length) outboxes.delete(outbox);
+      else if (sent && outbox.pendingBytes > SEND_BYTES_MAX) send(outbox);
     });
   }
 
@@ -303,6 +369,7 @@ export function createRecorder({ game, sink, settings, now, onPageHide }: Record
 
   function pageHidden(): void {
     if (session) {
+      writeStream(session, Math.max(0, session.frame));
       push(session.outbox, [eventChunk({ frame: Math.max(0, session.frame), tag: EVENT_TAG.end })]);
       session.outbox.closed = true;
       session = null;
@@ -334,10 +401,11 @@ export function createRecorder({ game, sink, settings, now, onPageHide }: Record
       frames: session ? session.frame + 1 : 0,
       dropped: session?.dropped ?? 0,
       error: shown?.error ?? null,
+      replay: (session?.stream ?? null) !== null || (armed?.replay ?? false),
     };
   }
 
-  return Object.freeze({ start, stop, mark, frame, flush, status, isRecording: () => session !== null });
+  return Object.freeze({ start, stop, mark, command, frame, flush, status, isRecording: () => session !== null });
 }
 
 export type Recorder = ReturnType<typeof createRecorder>;

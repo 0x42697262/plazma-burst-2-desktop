@@ -1,9 +1,9 @@
-export const FORMAT_VERSION = 1;
+export const FORMAT_VERSION = 2;
 export const MAGIC_BYTES = 5;
 export const FILE_START_BYTES = MAGIC_BYTES + 1;
 export const CHUNK_HEAD_BYTES = 5;
 
-export const CHUNK = Object.freeze({ header: 1, string: 2, player: 3, frame: 4, event: 5 });
+export const CHUNK = Object.freeze({ header: 1, string: 2, player: 3, frame: 4, event: 5, replay: 6, stream: 7 });
 
 export const FIELD_BIT = Object.freeze({ position: 0, delta: 1, velocity: 2, aim: 3, keys: 4, state: 5, hp: 6, gun: 7, control: 8, crouch: 9 });
 export const FIELD_BITS: readonly number[] = Object.freeze(Object.values(FIELD_BIT));
@@ -13,7 +13,8 @@ export const KEY_BIT = Object.freeze({ left: 0, right: 1, up: 2, down: 3, fire: 
 export const STATE_BIT = Object.freeze({ dead: 0, down: 1, onGround: 2, crouching: 3, vehicle: 4 });
 export const FRAME_FLAG_BIT = Object.freeze({ lowPhysics: 0 });
 
-export const EVENT_TAG = Object.freeze({ roundRestart: 1, death: 2, respawn: 3, playerLeft: 4, mark: 5, teleport: 6, end: 7 });
+export const EVENT_TAG = Object.freeze({ roundRestart: 1, death: 2, respawn: 3, playerLeft: 4, mark: 5, teleport: 6, end: 7, command: 8 });
+export const LABEL_EVENT_TAGS: ReadonlySet<number> = new Set([EVENT_TAG.mark, EVENT_TAG.command]);
 export const SLOT_EVENT_TAGS: ReadonlySet<number> = new Set([EVENT_TAG.death, EVENT_TAG.respawn, EVENT_TAG.playerLeft, EVENT_TAG.teleport]);
 
 export const ROLE = Object.freeze({ player: 0, spectator: 1, singleplayer: 2 });
@@ -49,6 +50,23 @@ export const HEX_RADIX = 16;
 export const HEX_BYTE_WIDTH = 2;
 
 export const WRITER_START_BYTES = 256;
+
+export const STREAM_KIND = Object.freeze({ sameDate: 0, date: 1, performance: 2, random: 3, toolRandom: 4, message: 5, performanceMicros: 6, command: 7 });
+export const MICROSECONDS_PER_MS = 1000;
+export type StreamKind = typeof STREAM_KIND[keyof typeof STREAM_KIND];
+export const STREAM_KIND_BITS = 3;
+export const STREAM_KIND_MASK = 0b111;
+export const STREAM_SMALL_MAX = 30;
+export const STREAM_VALUE_FOLLOWS = 31;
+export const VARINT_BASE = 128;
+export const ZIGZAG_FACTOR = 2;
+export const PREAMBLE_FRAME = 0xffffffff;
+export const STREAM_FLAG_BIT = Object.freeze({ restart: 0 });
+export const STOCK_BIT = Object.freeze({ hooks: 0, mods: 1, settings: 2, taskGuard: 3 });
+export const FIRST_RANDOMS = 20;
+export const STREAM_BYTES_MAX = 32 * 1024 * 1024;
+export const STREAM_CHUNK_BYTES_MAX = 1024 * 1024;
+export const SEND_BYTES_MAX = 8 * 1024 * 1024;
 export const GROWTH_FACTOR = 2;
 
 export const SHA256_BLOCK_BYTES = 64;

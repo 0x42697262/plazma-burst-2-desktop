@@ -4,13 +4,14 @@ import * as esbuild from 'esbuild';
 import { REPO_ROOT, PAGE_BUNDLE_DIR, WRAPPER_BUNDLE_DIR } from '#kernel/config/paths.ts';
 import { EDITION } from '#shared/editions/constants.ts';
 import type { Edition, EditionDefaults } from '#shared/editions/types.ts';
-import { FEATURE, type FeatureId } from '#shared/features/keys.ts';
+import { CAPABILITY, FEATURE, type FeatureId } from '#shared/features/keys.ts';
 import { editionPlugin, packagedRootPlugin } from './edition-plugin.ts';
 import { obfuscateOutputs } from './obfuscate.ts';
 import {
   LAUNCHER_DIST_DIR, LAUNCHER_PRELOAD_SOURCE, LAUNCHER_SCRIPT_SOURCE, LAUNCHER_SOURCE_DIR, LAUNCHER_STATIC_FILES,
 } from '#features/server_list/paths.ts';
 import { RUNTIME_BUNDLE, RUNTIME_SOURCE } from '#features/hooks/paths.ts';
+import { REPLAY_TAP_FILE, REPLAY_TAP_SOURCE } from '#features/movelog/paths.ts';
 import { CLIENT_DIST_DIR, CLIENT_SCRIPT_SOURCE, CLIENT_SOURCE_DIR } from '#features/remote_play/paths.ts';
 import { CLIENT_SCRIPT_FILE, CLIENT_STATIC_FILES } from '#features/remote_play/keys.ts';
 import { BROWSER_TARGET, BYTECODE_LOADER_ENTRY, CHUNK_NAMES, ELECTRON_MODULE, PAGE_ENTRIES, WRAPPER_BUNDLE_FILE, WRAPPER_ENTRY, WRAPPER_TARGET, LAUNCHER_PRELOAD_FILE, LAUNCHER_SCRIPT_FILE, NODE_TARGET } from './constants.ts';
@@ -97,9 +98,21 @@ export async function buildHooksRuntime(outfile: string = RUNTIME_BUNDLE): Promi
   return outfile;
 }
 
+const hasCapability = (edition: Edition, feature: FeatureId, id: string): boolean => hasFeature(edition, feature) && (!edition.capabilities || edition.capabilities.includes(id));
+
+export const replayTapOptions = (outdir: string = PAGE_BUNDLE_DIR): esbuild.BuildOptions => ({
+  ...shared,
+  entryPoints: [REPLAY_TAP_SOURCE],
+  outfile: path.join(outdir, REPLAY_TAP_FILE),
+  format: 'iife',
+  platform: 'browser',
+  target: BROWSER_TARGET,
+});
+
 export async function buildPage(outdir: string = PAGE_BUNDLE_DIR, edition: Edition = EDITION): Promise<string> {
   await fs.rm(outdir, { recursive: true, force: true });
   await esbuild.build(pageBuildOptions(outdir, edition));
+  if (hasCapability(edition, FEATURE.movelog, CAPABILITY.movelog.replay)) await esbuild.build(replayTapOptions(outdir));
   return outdir;
 }
 

@@ -13,6 +13,17 @@ export type Header = Readonly<{
   presentFields: number;
 }>;
 
+export type ReplayHeader = Readonly<{
+  seed: number;
+  firstRandoms: readonly number[];
+  randomCallsBefore: number;
+  complete: boolean;
+  stock: number;
+  settings: string;
+}>;
+
+export type StreamChunkEntry = Readonly<{ frame: number; flags: number; bytes: Uint8Array }>;
+
 export type PlayerEntry = Readonly<{ slot: number; loginHash: Uint8Array; team: number; isLocal: boolean }>;
 
 export type Sample = Readonly<{

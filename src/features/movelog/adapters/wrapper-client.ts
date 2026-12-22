@@ -2,6 +2,7 @@ import { ROUTE, withQuery } from '#shared/contract/routes.ts';
 import { HTTP_METHOD, NO_STORE_CACHE } from '#shared/contract/keys.ts';
 import { CONTENT_TYPE_HEADER, OCTET_STREAM, PAGE_HIDE_EVENT, QUERY } from '../keys.ts';
 import type { ChunkSink } from '../services/recorder.ts';
+import type { ReplaySummary } from '../domain/summary.ts';
 
 export type RecordingEntry = Readonly<{
   file: string; size: number; mapId: string; durationMs: number; players: number; frames: number; ended: boolean; truncated: boolean; active: boolean; problem: string | null;
@@ -14,6 +15,7 @@ export type RecordingInfo = Readonly<{
   frames: number; firstFrame: number | null; lastFrame: number | null; durationMs: number; records: number;
   players: readonly PlayerInfo[]; gaps: readonly GapInfo[]; eventCounts: Readonly<Record<string, number>>;
   marks: readonly Readonly<{ frame: number; label: string }>[]; ended: boolean; truncated: boolean;
+  replay: ReplaySummary | null;
 }>;
 
 const NO_STORE: RequestInit = { cache: NO_STORE_CACHE };

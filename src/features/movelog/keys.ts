@@ -40,8 +40,18 @@ export const QUERY = Object.freeze({ recording: 'recording', map: 'map', file: '
 export const LINE_BREAK = '\n';
 
 export const COMMAND = Object.freeze({ name: 'movelog' });
+export const REPLAY_TAP_SYMBOL = 'pb2.movelog.replay';
+export const SEED_QUERY = 'seed';
+export const SEED_QUERY_JOIN = '?';
+export const SEED_FLAG = '--random-seed=';
+export const SEED_FLAG_PATTERN = /--random-seed=\S*/g;
+export const JS_FLAGS_SWITCH = 'js-flags';
+export const JS_FLAGS_JOIN = ' ';
+export const NETWORK_TAP_OWNER = 'movelog.replay';
+export const SETTINGS_JOIN = '; ';
+export const SETTING_PAIR = (key: string, value: string): string => `${key}=${value}`;
 export const SETTING = Object.freeze({ auto: 'movelog_auto', maps: 'movelog_maps' });
-export const START_OPTION = Object.freeze({ keep: 'keep', only: 'only', except: 'except' });
+export const START_OPTION = Object.freeze({ keep: 'keep', only: 'only', except: 'except', replay: 'replay' });
 export const DUMP_OPTION = Object.freeze({ slot: 'slot', limit: 'limit' });
 export const LIST_NUMBER = /^\d+$/;
 export const WORD_JOIN = ' ';

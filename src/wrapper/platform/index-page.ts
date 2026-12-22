@@ -15,6 +15,7 @@ export type IndexOptions = {
   verbose: boolean;
   isServer: boolean;
   accountScript?: string | null;
+  firstScript?: string | null;
 };
 export type PreparedIndex = { html: string | null; errors: string[]; warnings: string[] };
 
@@ -57,6 +58,11 @@ export function prepareIndex(source: string, options: IndexOptions): PreparedInd
     const marked = beforeFirstScript(html, options.remoteScript);
     if (marked === null) return refused(options.remoteNotMarked);
     html = marked;
+  }
+  if (options.firstScript) {
+    const first = beforeFirstScript(html, options.firstScript);
+    if (first === null) warnings.push(TEXT.firstScriptNotInjected);
+    else html = first;
   }
   return { html, errors, warnings };
 }

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { app, BrowserWindow, net, protocol, session, type Session } from 'electron';
 import type { GameClient } from '#kernel/config/clients.ts';
 import { CONSOLE_BUNDLE_FILE, DATA_DIR, PAGE_BUNDLE_DIR, PAGE_CORE_FILE, USER_ROOT } from '#kernel/config/paths.ts';
-import { CLIENT, FEATURE, MODE, PAGE_CAPABILITIES_GLOBAL, PAGE_FLAGS_GLOBAL } from '#shared/features/keys.ts';
+import { CAPABILITY, CLIENT, FEATURE, MODE, PAGE_CAPABILITIES_GLOBAL, PAGE_FLAGS_GLOBAL } from '#shared/features/keys.ts';
 import { DEV_DIR, ROUTE_NAME } from '#shared/contract/keys.ts';
 import { createLogin } from '#features/login/wrapper.ts';
 import { COOKIE_NAME, siteCookiesIn } from '#features/login/keys.ts';
@@ -66,7 +66,7 @@ export function createClientRuntime(shared: SharedServices, client: GameClient) 
   const usesOfficialGate = client.id === CLIENT.sadburstErich5;
   const isRemoteHost = environment.mode === MODE.remote;
   const isDedicatedHost = environment.mode === MODE.server;
-  const { remotePlayPart, p2pHostPart } = WRAPPER_PARTS;
+  const { remotePlayPart, p2pHostPart, movelogReplayPart } = WRAPPER_PARTS;
   const { root, version } = gameFolderOf(client, environment);
   const host = client.host;
   const prefix = client.gamePrefix(version);
@@ -153,6 +153,8 @@ export function createClientRuntime(shared: SharedServices, client: GameClient) 
   const consoleScripts = scriptTag(DEV_DIR + ROUTE_NAME.opcodes)
     + moduleScriptTag(DEV_DIR + ROUTE_NAME.page + CONSOLE_BUNDLE_FILE);
   const pageScripts = pageCoreOn ? pageCoreScripts + (devConsoleOn ? consoleScripts : '') : null;
+  const replayOn = devConsoleOn && (capabilities[CAPABILITY.movelog.replay]?.on ?? false);
+  const replayScript = replayOn ? movelogReplayPart?.pageScript() ?? null : null;
 
   const localContext: PageContext = {
     remote: false,
@@ -181,6 +183,7 @@ export function createClientRuntime(shared: SharedServices, client: GameClient) 
       remoteNotMarked: remotePlayPart?.notMarked ?? '',
       verbose: log.on(DEBUG_LEVEL) && !isBundled,
       isServer: !!pageContext.server,
+      firstScript: pageContext.remote ? null : replayScript,
       accountScript: joinTarget() ? login.privateServerScript(client.id) : usesSadburstAccounts ? login.sadburstStartupScript() : usesOfficialGate ? login.gateStartupScript() : null,
     });
     for (const error of prepared.errors) log.error(error);
@@ -233,7 +236,8 @@ export function createClientRuntime(shared: SharedServices, client: GameClient) 
     log.debug(TEXT.debugLevel);
     if (pageCoreOn) {
       checkNamesFile({ namesFile: client.names, repoRoot: USER_ROOT, gameVersion: version, runFlag: client.runFlag, log });
-      checkPageBundle({ pageDir: PAGE_BUNDLE_DIR, entries: devConsoleOn ? [PAGE_CORE_FILE, CONSOLE_BUNDLE_FILE] : [PAGE_CORE_FILE], log });
+      const consoleEntries = devConsoleOn ? [PAGE_CORE_FILE, CONSOLE_BUNDLE_FILE] : [PAGE_CORE_FILE];
+      checkPageBundle({ pageDir: PAGE_BUNDLE_DIR, entries: replayScript && movelogReplayPart ? [...consoleEntries, movelogReplayPart.tapFile] : consoleEntries, log });
     }
     if (!isRemoteHost && !isDedicatedHost && flags.cert_pinning.on) pinCertificates(gameSession(), joinTarget, log);
     await refreshSessionCookies();

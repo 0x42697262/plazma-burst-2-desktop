@@ -103,7 +103,7 @@ test('the routes: append, list, info, dump and delete; remote testers are refuse
     assert.equal(info.ended, true);
 
     const dump = (await (await call('movelogdump', `file=${file}&slot=0&limit=3`)).text()).split('\n');
-    assert.match(dump[0] ?? '', /^2026-11-01_05-30-12_jeka01-selfboost\.pb2ml: format 1, game vTEST, map jeka01-selfboost, singleplayer, started 2026-01-01T00:00:00\.000Z, filter all$/);
+    assert.match(dump[0] ?? '', /^2026-11-01_05-30-12_jeka01-selfboost\.pb2ml: format 2, game vTEST, map jeka01-selfboost, singleplayer, started 2026-01-01T00:00:00\.000Z, filter all$/);
     assert.match(dump[2] ?? '', /^ {2}fields: position, /);
     assert.match(dump[3] ?? '', /^player: slot 0, login #[0-9a-f]{16}, team 1 \(you\)$/);
     assert.match(dump[4] ?? '', /^frame 0 {2}\+0\.016 s {2}step 0\.500 {2}60 fps {2}HIGH {2}1 record$/);

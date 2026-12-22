@@ -5,8 +5,9 @@ Feature flag `movelog` (on by default; local and server modes, not remote play; 
 
 Capabilities: `movelog.record` (`movelog`, `movelog start`, `movelog stop`, `movelog mark`, the settings `movelog_auto` and
 `movelog_maps`, the per-frame sampling and the `__dev/movelogappend` route) and `movelog.files` (`movelog list`,
-`movelog info`, `movelog dump`, `movelog delete` and their routes). Each has its folder under
-`capabilities/`.
+`movelog info`, `movelog dump`, `movelog delete` and their routes) and `movelog.replay` (`movelog replay`,
+`movelog start --replay`, the random seed and the clock, random and network capture; **off by default**,
+see [Replay recordings](#replay-recordings)). Each has its folder under `capabilities/`.
 
 ## What it does
 
@@ -23,6 +24,8 @@ It records every player's movement and inputs once per game frame, into a compac
 | `movelog start --keep` | goes on with every next match, a new file per match |
 | `movelog start --only <who,…>` | records only these players |
 | `movelog start --except <who,…>` | records everyone but these |
+| `movelog start --replay` | a replay recording: also the seed, every clock read, random call count, received message and console command ([below](#replay-recordings)) |
+| `movelog replay` | the replay capture in this page: seed, first random values, stream size, whether it starts at page load |
 | `movelog stop` | stops now and closes the file (with an end event) |
 | `movelog mark <label>` | writes a label at this frame (`good`, `fail`, `boost` …) |
 | `movelog list` | the recordings, newest first: file, map, duration, size, players |
@@ -112,7 +115,80 @@ characters (yours moving with `fly sweep`, 7 bots standing), 15.3 KB: about 1.7 
 A level started from a map file (as `npm run smoke -- --level` does) has no map id: the file
 is named `…_unknown.pb2ml` and its header's map id is empty.
 
+## Replay recordings
+
+A replay recording is complete enough to replay the match or level exactly: run the unmodified game
+again from page load with the same seed and feed it the same clock values, network messages and
+commands in the same order. The format: [movelog format](../formats/movelog.md#replay-recordings).
+
+To make one:
+
+1. Start the app with the capability on: `PB2_FEATURES=+movelog.replay npm start` (or
+   `"movelog.replay": true` in `data/features.json`). It is off by default because it changes how the
+   page starts (below).
+2. Reload the page or start the level soon after the page loads: the file holds everything since page
+   load, and a replay starts there.
+3. `movelog start --replay` (add `--keep` for every next match). `movelog stop` ends it.
+   `movelog replay` shows what the page noted so far.
+
+What the capability does, from app start:
+
+- **Random seed.** Before the first window opens, the main process picks a seed with `crypto.randomInt`
+  (a new one each run, never a fixed value) and adds `--random-seed=<seed>` to the renderer's
+  `js-flags`, keeping any flags already there (`src/wrapper/start.ts`, `movelogReplayPart`). V8 seeds
+  every page's `Math.random` from it, so a fresh page with the same seed returns the same values in the
+  same order. The log line `movelog.replay_seeded` names the seed. The header stores it, with the first
+  20 values the game got, so a replay can show the seed took. Checked on a real recording: all 20
+  values are the first 64-value block of V8's sequence for that seed (Electron's V8 hands the block out
+  from its end, Node 26's from its start).
+- **Clocks and random calls.** A small script, `dist/page/replay-tap.js`
+  (`src/features/movelog/entry/replay-tap.ts`), is the first script of `index.html`, before the game's
+  `_strings.js`. It replaces `Date.now`, `performance.now` and `Math.random` with functions that call
+  the originals, note the value (or, for `Math.random`, count the call) and return it unchanged. The game
+  reads time only through these: `getTimer` is `Date.now()` (`flash.js:3625`), the main loop reads
+  `Date.now()` each tick (`main.js:82`) and paces frames by it (`main.js:96`, `:130-140`), and
+  `performance.now` feeds the state messages (`libs/flash.js:593`) and the lobby. Its randomness is
+  `Math.random()` alone (about 290 call sites, mostly `frame2.js`); no `crypto.getRandomValues` outside
+  `libs/simplepeer.min.js`.
+- **Network messages.** At console start the capability taps the game connection class's receive
+  method (`connRecv`, `connection.js:763`), the one place every lobby, match and peer packet passes
+  (`connection.js:375-377`, `:361-368`), the way netlog and the lobby task guard do. Each packet is noted
+  before the game handles it, with netlog's redaction.
+- **Commands.** Every console line run is noted in the stream and, while recording, as a command event.
+
+Why the script comes first: the game keeps its own copy of `Date.now` in an `ENTER_FRAME` check that
+reloads the page when `Date.now` is no longer that function (`frame2.js:27725-27752`; on in
+multiplayer on the `/h5/` page). Installed before any game script, the copy the game keeps is the
+noting one, and it never changes. The integrity scan only covers functions that are enumerable
+properties of `globalThis` and `$ММ` (`main.js:1062-1082`), not `Date`, `performance` or `Math`. The tap
+adds no global: the page finds it through a `Symbol.for` key on `Math`, which `for … in` never lists.
+
+What it holds and does not:
+
+- **It holds other players' data.** Received messages carry other players' nicknames, chat, positions
+  and match details. Only the parts netlog hides are hidden: passwords in `AUTHENTICATE`, `JOIN_MATCH`
+  and `CREATE_MATCH`. Share a replay recording as you would a netlog.
+- **The app's own clock reads are left out** while it runs its frame hooks, ticks, input handlers and
+  commands (`src/console/kernel/core/tool-time.ts`); its random calls are counted apart (kind 4), because
+  they move the sequence on. Reads by the app's code outside those (a `fetch` answer, the page core's
+  start) are noted as the game's.
+- **Not noted:** `new Date()` with no argument reads the clock without `Date.now` (`frame2.js:13377`,
+  the month for the seasonal look, at load; `actions.js:4658`); the first `Date.now` value of the stream
+  is milliseconds from it. `requestAnimationFrame` timestamps are not read by the game (its loops,
+  `main.js:176-186`, `:1276-1292`, take none). The order `setTimeout`, `setInterval` and socket callbacks
+  run in is not stored; the clock values and messages in between are.
+- **Stock or not:** the REPLAY chunk says whether hooks, mods and the lobby task guard were on and which
+  console settings differ from their defaults; commands are in the stream.
+- **Memory:** the page keeps the stream since page load, up to 32 MB (about an hour and a half of
+  singleplayer). Past that it starts again: `movelog replay` says the stream was cut, a recording made
+  after that says it does not start at page load, and one being made gets a restart flag.
+
+Size: about 380 KB a minute in singleplayer (measured, [format](../formats/movelog.md#size)), plus the
+stream from page load (55 KB in the smoke test); an estimated 0.5 to 1 MB a minute in a full match.
+
 ## Turning it off
 
 `PB2_FEATURES=-movelog`: no `movelog` command, no settings, nothing sampled, the routes answer 404.
 `-movelog.record` keeps reading earlier recordings; `-movelog.files` keeps recording.
+`movelog.replay` is off unless turned on; off, the app adds no seed, `index.html` gets no tap script,
+nothing is tapped, `movelog replay` says it is off and `movelog start --replay` is refused.

@@ -99,7 +99,8 @@ Unreliable state updates have no number, so their loss cannot be seen one by one
 
 ## Secrets are never written
 
-The recorder hides secrets before a line is formed (`domain/redaction.ts`):
+The recorder hides secrets before a line is formed (`src/console/kernel/net/redaction.ts`; movelog's
+[replay recordings](movelog.md#replay-recordings) use the same rules on received packets):
 
 | Message | Part | Holds |
 |---|---|---|

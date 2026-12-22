@@ -6,6 +6,8 @@ import { COMMAND, DUMP_OPTION, LINE_BREAK, LIST_NUMBER, SLOT_WORD } from '../../
 import { NAMES_TEXT, SIZE_TEXT } from '../../text.ts';
 import { deleteRecording, dumpRecording, listRecordings, recordingInfo, type RecordingEntry, type RecordingInfo } from '../../adapters/wrapper-client.ts';
 import { listedRecording, rememberRecordings } from '../../services/file-list.ts';
+import { stockNames } from '../../domain/dump.ts';
+import type { ReplaySummary } from '../../domain/summary.ts';
 import { FILES_COMMAND } from './keys.ts';
 import { FILES_TEXT as TEXT } from './text.ts';
 
@@ -46,6 +48,14 @@ function printList(entries: RecordingEntry[]): void {
   });
 }
 
+function printReplay(replay: ReplaySummary): void {
+  const { stream } = replay;
+  print(TEXT.replay(replay.seed, replay.firstRandoms.length, replay.complete, replay.randomCallsBefore));
+  print(TEXT.replayStock(stockNames(replay.stock), replay.settings), replay.stock ? COLOR.warn : COLOR.plain);
+  print(TEXT.replayStream(stream.dateReads, stream.performanceReads, stream.gameRandomCalls, stream.toolRandomCalls, stream.messages, SIZE_TEXT.size(stream.messageBytes), stream.restarts));
+  for (const command of replay.commands) print(TEXT.command(command.frame, command.label));
+}
+
 function printInfo(info: RecordingInfo): void {
   print(TEXT.header(info.file, info.version, SIZE_TEXT.size(info.bytes)), COLOR.title);
   const { header } = info;
@@ -66,6 +76,7 @@ function printInfo(info: RecordingInfo): void {
   const counts = Object.entries(info.eventCounts).map(([tag, count]) => TEXT.eventCount(NAMES_TEXT.events[Number(tag)] ?? NAMES_TEXT.unknown(Number(tag)), count));
   print(TEXT.events(counts.join(NAMES_TEXT.listJoiner)));
   for (const mark of info.marks) print(TEXT.mark(mark.frame, mark.label));
+  if (info.replay) printReplay(info.replay);
   print(TEXT.ended(info.ended, info.truncated), info.ended && !info.truncated ? COLOR.ok : COLOR.warn);
 }
 

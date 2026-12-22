@@ -1,3 +1,5 @@
+import { RELIABLE_TYPE_PREFIX, SECRET_MESSAGE } from '#console/kernel/net/keys.ts';
+
 export const SOCKET_MESSAGE_EVENT = 'm';
 export const TAP_OWNER = 'netlog';
 export const WRAP_SYMBOL_NAME = 'pb2dev netlog wrapper';
@@ -23,15 +25,12 @@ export const MESSAGE_TYPE = Object.freeze({
   ressurect: 'RESSURECT',
   healPlayer: 'HEAL_PLAYER',
   hitPlayer: 'HIT_PLAYER',
-  authenticate: 'AUTHENTICATE',
-  joinMatch: 'JOIN_MATCH',
-  createMatch: 'CREATE_MATCH',
+  ...SECRET_MESSAGE,
 });
-export const TYPE_PREFIX = 'RELIABLE_';
+export const TYPE_PREFIX = RELIABLE_TYPE_PREFIX;
 export const UNKNOWN_TYPE_PREFIX = 'TYPE_';
 export const UNKNOWN_MARK = '?';
 export const NO_CONNECTION = '--';
-export const PASSWORD_FIELD = 'password';
 
 export const SNAPSHOT_WAITING_PREFIX = '~~';
 export const SNAPSHOT_PAUSED_PREFIX = '~';

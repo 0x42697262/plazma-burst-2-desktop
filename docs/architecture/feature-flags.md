@@ -24,7 +24,9 @@ A feature can declare capabilities (`capabilities` in its catalog entry, ids
 `<feature>.<name>`, [ADR 0006](../adr/0006-capabilities.md)): one per command, subcommand
 or key. A capability is on when its feature is on and nothing turns it off; flags,
 `data/features.json`, `PB2_FEATURES` (`-health.heal`) and editions take capability ids
-too, and `--features` lists each feature's capabilities under it. Commands, subcommands,
+too, and `--features` lists each feature's capabilities under it. A capability is on by default; one
+listed in its entry's `capabilitiesOff` is off until a flag, `data/features.json` or `PB2_FEATURES`
+turns it on (`movelog.replay`, because it changes how the page starts). Commands, subcommands,
 keys and overrides name their capability (`capability`); a command whose own capability is
 off but some subcommand's is on stays, offering only those subcommands. The page gets the
 capability states in `PB2_CAPABILITIES`, read-only like `PB2_FEATURES`.

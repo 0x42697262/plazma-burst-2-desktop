@@ -9,6 +9,7 @@ import type { DecodedFrame, DecodedRecord, ParsedLog } from './reader.ts';
 
 export type DumpOptions = Readonly<{ slot: number | null; limit: number }>;
 
+export const stockNames = (stock: number): string => NAMES_TEXT.stock.filter((_, bit) => hasBit(stock, bit)).join(NAMES_TEXT.listJoiner);
 const fixed = (value: number, scale: number, decimals: number): string => (value / scale).toFixed(decimals);
 const namesOfBits = (mask: number, names: readonly string[]): string => names.filter((_, bit) => hasBit(mask, bit)).join(NAMES_TEXT.joiner) || NAMES_TEXT.none;
 
@@ -30,6 +31,7 @@ function eventLine(event: EventEntry): string {
   const name = NAMES_TEXT.events[event.tag] ?? NAMES_TEXT.unknown(event.tag);
   if (SLOT_EVENT_TAGS.has(event.tag)) return DUMP_TEXT.slotEvent(name, event.slot ?? 0);
   if (event.tag === EVENT_TAG.mark) return DUMP_TEXT.markEvent(event.label ?? '');
+  if (event.tag === EVENT_TAG.command) return DUMP_TEXT.commandEvent(event.label ?? '');
   return DUMP_TEXT.plainEvent(name);
 }
 
@@ -42,6 +44,7 @@ export function headerLines(file: string, log: ParsedLog): string[] {
     DUMP_TEXT.header(file, log.version, header.gameBuild, header.mapId, NAMES_TEXT.roles[header.role] ?? NAMES_TEXT.unknown(header.role), new Date(header.startTime).toISOString(), header.filter),
     DUMP_TEXT.match(header.matchId, header.ranked, header.localSlot),
     DUMP_TEXT.present(present.join(NAMES_TEXT.listJoiner), missing.join(NAMES_TEXT.listJoiner)),
+    ...(log.replay ? [DUMP_TEXT.replay(log.replay.seed, log.replay.firstRandoms.length, log.replay.complete, stockNames(log.replay.stock), log.replay.settings)] : []),
   ];
 }
 

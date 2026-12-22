@@ -2,7 +2,7 @@ import { SHOW_LAST_MAX } from './constants.ts';
 
 const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`;
 
-export const REDACTED = '‹redacted›';
+export { REDACTED } from '#console/kernel/net/text.ts';
 export const TICK_NAME = 'Network log';
 
 export const LINE_TEXT = Object.freeze({
