@@ -20,6 +20,35 @@ export type ReplayHeader = Readonly<{
   complete: boolean;
   stock: number;
   settings: string;
+  features: string;
+  capabilities: string;
+  settingOwners: string;
+  binds: string;
+}>;
+
+export type StoredText = Readonly<{ name: string; flags: number; bytes: number; text: string }>;
+
+export type StartView = Readonly<{
+  innerWidth: number; innerHeight: number; pixelRatio: number; canvasWidth: number; canvasHeight: number; canvasLeft: number; canvasTop: number; canvasScale: number;
+}>;
+
+export type StartState = Readonly<{
+  kind: number;
+  pageFrame: number;
+  randomCalls: number;
+  dateReads: number;
+  performanceReads: number;
+  streamBytes: number;
+  difficulty: number;
+  multiplayer: boolean;
+  mapHash: Uint8Array;
+  mapBytes: number;
+  gameSettings: string;
+  view: StartView;
+  pointerLock: number;
+  gamePointerX: number;
+  gamePointerY: number;
+  storage: readonly StoredText[];
 }>;
 
 export type StreamChunkEntry = Readonly<{ frame: number; flags: number; bytes: Uint8Array }>;

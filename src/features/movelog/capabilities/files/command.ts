@@ -2,12 +2,13 @@ import { print } from '#console/kernel/ui/log.ts';
 import { COLOR } from '#console/kernel/core/keys.ts';
 import { takeValueOptions } from '#console/kernel/core/args.ts';
 import { MILLISECONDS_PER_SECOND, SECONDS_DECIMALS } from '../../constants.ts';
-import { COMMAND, DUMP_OPTION, LINE_BREAK, LIST_NUMBER, SLOT_WORD } from '../../keys.ts';
+import { COMMAND, DUMP_OPTION, ID_LIST_JOIN, LINE_BREAK, LIST_NUMBER, SLOT_WORD } from '../../keys.ts';
 import { NAMES_TEXT, SIZE_TEXT } from '../../text.ts';
 import { deleteRecording, dumpRecording, listRecordings, recordingInfo, type RecordingEntry, type RecordingInfo } from '../../adapters/wrapper-client.ts';
 import { listedRecording, rememberRecordings } from '../../services/file-list.ts';
 import { stockNames } from '../../domain/dump.ts';
-import type { ReplaySummary } from '../../domain/summary.ts';
+import type { ReplaySummary, StartSummary } from '../../domain/summary.ts';
+import { HASH_SHOWN_CHARACTERS, START_KIND } from '../../constants.ts';
 import { FILES_COMMAND } from './keys.ts';
 import { FILES_TEXT as TEXT } from './text.ts';
 
@@ -53,7 +54,19 @@ function printReplay(replay: ReplaySummary): void {
   print(TEXT.replay(replay.seed, replay.firstRandoms.length, replay.complete, replay.randomCallsBefore));
   print(TEXT.replayStock(stockNames(replay.stock), replay.settings), replay.stock ? COLOR.warn : COLOR.plain);
   print(TEXT.replayStream(stream.dateReads, stream.performanceReads, stream.gameRandomCalls, stream.toolRandomCalls, stream.messages, SIZE_TEXT.size(stream.messageBytes), stream.restarts));
+  const inputs = Object.entries(stream.inputs ?? {}).map(([tag, count]) => TEXT.inputCount(NAMES_TEXT.inputs[Number(tag)] ?? NAMES_TEXT.unknown(Number(tag)), count));
+  if (inputs.length) print(TEXT.replayInputs(inputs.join(NAMES_TEXT.listJoiner)));
+  if (replay.start) printStart(replay.start);
+  if (replay.features || replay.capabilities) print(TEXT.flagsOn(replay.features.split(ID_LIST_JOIN).length, replay.capabilities.split(ID_LIST_JOIN).length));
+  if (replay.binds) print(TEXT.binds(replay.binds), COLOR.warn);
+  if (replay.inert.length) print(TEXT.inert(replay.inert.map((setting) => TEXT.inertSetting(setting.key, setting.owner)).join(NAMES_TEXT.listJoiner)));
   for (const command of replay.commands) print(TEXT.command(command.frame, command.label));
+}
+
+function printStart(start: StartSummary): void {
+  const isMidLevel = start.kind === START_KIND.midLevel;
+  print(TEXT.start(NAMES_TEXT.startKinds[start.kind] ?? NAMES_TEXT.unknown(start.kind), start.pageFrame, NAMES_TEXT.difficulties[start.difficulty] ?? NAMES_TEXT.unknown(start.difficulty)), isMidLevel ? COLOR.warn : COLOR.plain);
+  print(TEXT.startMap(start.mapBytes, start.mapHash.slice(0, HASH_SHOWN_CHARACTERS), start.storage.map((stored) => TEXT.stored(stored.name, SIZE_TEXT.size(stored.bytes))).join(NAMES_TEXT.listJoiner)));
 }
 
 function printInfo(info: RecordingInfo): void {

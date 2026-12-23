@@ -89,6 +89,7 @@ String constants are matched as literals: the game keeps them in `_strings.js` a
 
 - `charFiring`: The local player's fire flag, set from `mouseHeld` each frame (`frame2.js:33884-33896` in v1769098419); the state message sets the same flag on every other player's character (`flash.js:1538`).
 - `charLimp`: The local player's limp flag, copied from `ragdollKey` (X) for your character only (`frame2.js:37374-37377`); the state message sets it for the others from part 17 (`flash.js:1643`).
+- `difficultyEasy`, `difficultyHard`: The campaign difficulty, for the start state of a replay recording. The difficulty screen shows it as `LOW_HPS ? "IMPOSSIBLE" : (easy ? "EASY" : (hard ? "HARD" : "NORMAL"))` (`screens/Difficulty.js:116` in v1769098419; the globals are declared in `frame2.js:2363`, `:2425`); `LOW_HPS` keeps its name in every build, the two others are captured from that expression. The pattern allows Sad Burst 2's minified form (no spaces or parentheses).
 
 ### Level end
 

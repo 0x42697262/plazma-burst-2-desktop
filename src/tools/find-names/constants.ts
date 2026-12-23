@@ -13,6 +13,7 @@ export const FILES = Object.freeze({
   createMatch: 'scripts/screens/MPCreateMatch.js',
   gameScene: 'scripts/screens/GameScene.js',
   spritesheets: 'scripts/spritesheets.js',
+  difficulty: 'scripts/screens/Difficulty.js',
 });
 
 export type FileKey = keyof typeof FILES;
@@ -353,6 +354,9 @@ export const RULES: readonly Rule[] = Object.freeze([
     re: String.raw`⟨_⟩\("framerate",3,["\x60]⟨ID⟩["\x60]\)` },
   { file: 'frame2', keys: ['lowPhysics'], what: ['global: the physics setting, true = low (saved as "lite_phys")'],
     re: String.raw`⟨_⟩\("lite_phys",false,["\x60]⟨ID⟩["\x60]\)` },
+  { file: 'difficulty', keys: ['difficultyEasy', 'difficultyHard'],
+    what: ['global: the campaign difficulty is Easy (LOW_HPS is Impossible; none of the three is Normal)', 'global: the campaign difficulty is Hard'],
+    re: String.raw`\(LOW_HPS ?\? ?"\\"IMPOSSIBLE\\"" ?: ?\(?⟨ID⟩ ?\? ?"\\"EASY\\"" ?: ?\(?⟨ID⟩ ?\? ?"\\"HARD\\""` },
   { file: 'frame2', keys: ['applyFps'], what: ['function(): sets the stage frame rate from the FPS setting'],
     re: String.raw`function ⟨ID⟩\(\)\s*\{\s*(?:CUSTOM_FPS_LIMIT=0,\s*)?stage\.⟨_⟩=⟨fpsChoice⟩==1\?20:\(?⟨fpsChoice⟩==2\?30:60\)?[;}]` },
   { file: 'frame2', keys: ['syncPointHistory'], what: ['function(): copies every physics point to its previous position (Sad Burst calls it when physics quality changes)'],

@@ -3,6 +3,7 @@ import { COLOR } from '#console/kernel/core/keys.ts';
 import { isToolTime } from '#console/kernel/core/tool-time.ts';
 import { onCommandRun } from '#console/kernel/dispatch.ts';
 import { gameNetwork } from '#console/kernel/game/network.ts';
+import { isUi } from '#console/kernel/ui/theme.ts';
 import { COMMAND } from '../../keys.ts';
 import { SIZE_TEXT } from '../../text.ts';
 import { pageReplayTap, recorder } from '../../services/page-recorder.ts';
@@ -18,6 +19,9 @@ export function startReplayCapture(): void {
   tap.setToolCheck(isToolTime);
   capture = createNetworkCapture(gameNetwork, tap);
   capture.start();
+  const inputs = tap.inputs();
+  inputs?.setAppTargetCheck(isUi);
+  queueMicrotask(() => { inputs?.watchDelivery(document); });
   onCommandRun((line) => {
     tap.command(line);
     recorder.command(line);
@@ -35,6 +39,7 @@ function showReplay(args: readonly string[]): void {
   print(TEXT.randoms(tap.firstRandoms().length, tap.randomCalls()), COLOR.hint);
   print(TEXT.stream(SIZE_TEXT.size(tap.length()), tap.epoch() === 0, tap.epoch()), COLOR.hint);
   print(TEXT.network(capture?.isCapturing() ?? false), COLOR.hint);
+  print(TEXT.inputs(tap.inputs() !== null, tap.inputs()?.isWatching() ?? false), COLOR.hint);
 }
 
 export const replayCommands = Object.freeze([

@@ -1,9 +1,12 @@
 import {
-  CONTROL_DECIMALS, CONTROL_SCALE, CROUCH_SCALE, EVENT_TAG, FIELD_BIT, FRAME_FLAG_BIT, MILLISECONDS_PER_SECOND, NO_GUN, POSITION_DECIMALS, POSITION_SCALE,
+  INPUT_VERSION, CONTROL_DECIMALS, CONTROL_SCALE, CROUCH_SCALE, EVENT_TAG, FIELD_BIT, FRAME_FLAG_BIT, MILLISECONDS_PER_SECOND, NO_GUN, POSITION_DECIMALS, POSITION_SCALE,
   SECONDS_DECIMALS, SLOT_EVENT_TAGS, STEP_DECIMALS, STEP_SCALE, VELOCITY_DECIMALS, VELOCITY_SCALE,
 } from '../constants.ts';
 import { DUMP_TEXT, NAMES_TEXT } from '../text.ts';
-import { hasBit, type EventEntry } from './format.ts';
+import { hasBit, type EventEntry, type StartState } from './format.ts';
+import { STORAGE_FLAG_BIT } from '../constants.ts';
+import { inertSettingsOf } from './stock.ts';
+import { streamCountsOf } from './summary.ts';
 import { hexOf } from './login-hash.ts';
 import type { DecodedFrame, DecodedRecord, ParsedLog } from './reader.ts';
 
@@ -35,6 +38,30 @@ function eventLine(event: EventEntry): string {
   return DUMP_TEXT.plainEvent(name);
 }
 
+const storedNote = (flags: number): string => {
+  if (hasBit(flags, STORAGE_FLAG_BIT.notStored)) return DUMP_TEXT.storedNotKept;
+  return hasBit(flags, STORAGE_FLAG_BIT.redacted) ? DUMP_TEXT.storedRedacted : '';
+};
+
+const startLine = (start: StartState): string => DUMP_TEXT.start(
+  NAMES_TEXT.startKinds[start.kind] ?? NAMES_TEXT.unknown(start.kind), start.pageFrame, NAMES_TEXT.difficulties[start.difficulty] ?? NAMES_TEXT.unknown(start.difficulty),
+  start.storage.map((stored) => DUMP_TEXT.storedText(stored.name, stored.bytes, storedNote(stored.flags))).join(NAMES_TEXT.listJoiner), hexOf(start.mapHash), start.mapBytes,
+);
+
+function replayLines(log: ParsedLog): string[] {
+  const { replay } = log;
+  if (!replay) return [];
+  const inert = inertSettingsOf(replay).map((setting) => DUMP_TEXT.inertSetting(setting.key, setting.owner)).join(NAMES_TEXT.listJoiner);
+  const inputs = Object.entries(streamCountsOf(log).inputs).map(([tag, count]) => DUMP_TEXT.inputCount(NAMES_TEXT.inputs[Number(tag)] ?? NAMES_TEXT.unknown(Number(tag)), count));
+  return [
+    DUMP_TEXT.replay(replay.seed, replay.firstRandoms.length, replay.complete, stockNames(replay.stock), replay.settings),
+    ...(log.start ? [startLine(log.start)] : []),
+    ...(replay.features || replay.capabilities ? [DUMP_TEXT.flagsOn(replay.features, replay.capabilities)] : []),
+    ...(inert ? [DUMP_TEXT.inert(inert)] : []),
+    ...(log.version >= INPUT_VERSION ? [DUMP_TEXT.inputCounts(inputs.join(NAMES_TEXT.listJoiner))] : []),
+  ];
+}
+
 export function headerLines(file: string, log: ParsedLog): string[] {
   const { header } = log;
   if (!header) return [DUMP_TEXT.noHeader];
@@ -44,7 +71,7 @@ export function headerLines(file: string, log: ParsedLog): string[] {
     DUMP_TEXT.header(file, log.version, header.gameBuild, header.mapId, NAMES_TEXT.roles[header.role] ?? NAMES_TEXT.unknown(header.role), new Date(header.startTime).toISOString(), header.filter),
     DUMP_TEXT.match(header.matchId, header.ranked, header.localSlot),
     DUMP_TEXT.present(present.join(NAMES_TEXT.listJoiner), missing.join(NAMES_TEXT.listJoiner)),
-    ...(log.replay ? [DUMP_TEXT.replay(log.replay.seed, log.replay.firstRandoms.length, log.replay.complete, stockNames(log.replay.stock), log.replay.settings)] : []),
+    ...replayLines(log),
   ];
 }
 

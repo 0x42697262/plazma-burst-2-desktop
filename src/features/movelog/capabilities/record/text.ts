@@ -13,7 +13,7 @@ export const RECORD_TEXT = Object.freeze({
     see: ['movelog start', 'movelog_auto'],
   }),
   start: Object.freeze({
-    usage: 'movelog start [--keep] [--replay] [--only <who,…> | --except <who,…>]',
+    usage: 'movelog start [--keep] [--replay [--now]] [--only <who,…> | --except <who,…>]',
     description: 'Record this match or level; --keep records every match after it too',
     about: [
       'Records until you leave the match or the level ends, or until "movelog stop".',
@@ -21,12 +21,15 @@ export const RECORD_TEXT = Object.freeze({
       '<who> is me (your character), a slot number (whoever is in it), or a login or',
       'nickname (it follows that player). Filters are read every frame, so a player who',
       'joins later and matches is recorded from then on.',
-      '--replay also writes the random seed, every clock read and every received network message',
-      'since page load, and the console commands you run, so the match can be replayed exactly',
-      '(needs movelog.replay on at app start).',
+      '--replay also writes the random seed, every clock read, received network message and',
+      'input event since page load, the console commands you run, and the state at the start',
+      '(the game save, difficulty, settings, features on), so the level can be replayed exactly',
+      '(needs movelog.replay on at app start). It starts at the next level start: type it in a',
+      'menu, or in a level to record the next one. --now starts in this level, mid-level: that',
+      'file says it cannot be replayed from its start.',
     ],
-    args: [['--keep', 'go on with the next matches, a new file for each'], ['--replay', 'a replay recording: seed, clocks, network messages, commands'], ['--only <who,…>', 'record only these players'], ['--except <who,…>', 'record everyone but these']],
-    examples: [['movelog start', 'this match'], ['movelog start --replay --keep', 'every next match, complete enough to replay'], ['movelog start --only me', 'only you'], ['movelog start --keep --except 3,bob', 'every match, without slot 3 and bob']],
+    args: [['--keep', 'go on with the next matches, a new file for each'], ['--replay', 'a replay recording, from the next level start'], ['--now', 'with --replay: start in this level now (not replayable from its start)'], ['--only <who,…>', 'record only these players'], ['--except <who,…>', 'record everyone but these']],
+    examples: [['movelog start', 'this match'], ['movelog start --replay', 'the next level, complete enough to replay'], ['movelog start --replay --keep', 'every next level, complete enough to replay'], ['movelog start --only me', 'only you'], ['movelog start --keep --except 3,bob', 'every match, without slot 3 and bob']],
     see: ['movelog stop', 'movelog mark', 'movelog'],
   }),
   stop: Object.freeze({
@@ -61,7 +64,12 @@ export const RECORD_TEXT = Object.freeze({
   stopped: (file: string | null, size: string) => `Stopped. ${file ? `data/movelogs/${file}` : 'The file'}: ${size}.`,
   stoppedWaiting: 'Stopped: no longer waiting for the next match.',
   notRecording: 'Not recording.',
-  replayOn: '  Replay: on (seed, clocks, network messages and commands are written too)',
+  replayOn: '  Replay: on (seed, clocks, network messages, inputs, commands and the start state are written too)',
+  replayMidLevel: '  Replay: on, started mid-level (--now): the file says it cannot be replayed from its start',
+  replayWaiting: (filter: string, inLevel: boolean) => (inLevel
+    ? `This level is already running: the replay recording starts at the next level start (${filter}). "movelog start --replay --now" records from now, but that file cannot be replayed from its start.`
+    : `The replay recording starts at the next level start (${filter}).`),
+  nowNeedsReplay: '--now goes with --replay: a plain recording always starts now',
   marked: (label: string, frame: number) => `Marked "${label}" at frame ${frame}.`,
   onlyAndExcept: '--only and --except do not go together',
   needsLabel: 'usage: movelog mark <label>',

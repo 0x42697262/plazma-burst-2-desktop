@@ -78,7 +78,7 @@ function sampleLog(): { bytes: Uint8Array; samples: Sample[] } {
 test('round trip: header, strings, players, frames with change masks, events, gaps', () => {
   const { bytes, samples } = sampleLog();
   assert.equal(new TextDecoder().decode(bytes.subarray(0, 5)), 'PB2ML');
-  assert.equal(bytes[5], 2);
+  assert.equal(bytes[5], 3);
   const log = readLog(bytes);
   assert.deepEqual(log.header, HEADER);
   assert.deepEqual(log.strings, ['gun_rifle']);

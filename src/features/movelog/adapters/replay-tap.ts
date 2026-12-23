@@ -1,14 +1,24 @@
 import { FIRST_RANDOMS, STREAM_BYTES_MAX } from '../constants.ts';
 import { REPLAY_TAP_SYMBOL } from '../keys.ts';
 import { StreamWriter } from '../domain/stream.ts';
+import type { InputEntry } from '../domain/input.ts';
 
 type Clock = { now: () => number };
 type RandomSource = { random: () => number };
 
 export type TapScope = Readonly<{ date: Clock; performance: Clock; math: RandomSource }>;
 
+export type InputNote = Readonly<{ flagsAt: number; epoch: number }>;
+export type InputControl = Readonly<{ watchDelivery(document: EventTarget): void; setAppTargetCheck(check: (target: unknown) => boolean): void; isWatching(): boolean }>;
+
 export type ReplayTap = Readonly<{
   seed: number;
+  dateReads(): number;
+  performanceReads(): number;
+  input(entry: InputEntry): InputNote;
+  clearInputFlag(note: InputNote, mask: number): void;
+  attachInputs(control: InputControl): void;
+  inputs(): InputControl | null;
   firstRandoms(): readonly number[];
   randomCalls(): number;
   epoch(): number;
@@ -33,6 +43,9 @@ export function installReplayTap(scope: TapScope, seed: number, limit: number = 
   let epoch = 0;
   let randomCallsAtEpoch = 0;
   let toolCheck: () => boolean = never;
+  let dateReads = 0;
+  let performanceReads = 0;
+  let inputControl: InputControl | null = null;
 
   const isTool = (): boolean => {
     try {
@@ -47,11 +60,14 @@ export function installReplayTap(scope: TapScope, seed: number, limit: number = 
     stream.reset();
     epoch++;
     randomCallsAtEpoch = randomCalls;
+    dateReads = 0;
+    performanceReads = 0;
   };
 
   scope.date.now = function now(): number {
     const value = nativeDateNow.call(scope.date);
     if (!isTool()) {
+      dateReads++;
       stream.date(value);
       keepWithinLimit();
     }
@@ -61,6 +77,7 @@ export function installReplayTap(scope: TapScope, seed: number, limit: number = 
   scope.performance.now = function now(): number {
     const value = nativePerformanceNow.call(scope.performance);
     if (!isTool()) {
+      performanceReads++;
       stream.performance(value);
       keepWithinLimit();
     }
@@ -77,6 +94,18 @@ export function installReplayTap(scope: TapScope, seed: number, limit: number = 
 
   const tap: ReplayTap = Object.freeze({
     seed,
+    dateReads: () => dateReads,
+    performanceReads: () => performanceReads,
+    input: (entry: InputEntry) => {
+      const note = { flagsAt: stream.input(entry), epoch };
+      keepWithinLimit();
+      return note;
+    },
+    clearInputFlag: (note: InputNote, mask: number) => {
+      if (note.epoch === epoch) stream.clearFlag(note.flagsAt, mask);
+    },
+    attachInputs: (control: InputControl) => { inputControl = control; },
+    inputs: () => inputControl,
     firstRandoms: () => [...firstRandoms],
     randomCalls: () => randomCalls,
     epoch: () => epoch,

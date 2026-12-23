@@ -24,7 +24,8 @@ It records every player's movement and inputs once per game frame, into a compac
 | `movelog start --keep` | goes on with every next match, a new file per match |
 | `movelog start --only <who,…>` | records only these players |
 | `movelog start --except <who,…>` | records everyone but these |
-| `movelog start --replay` | a replay recording: also the seed, every clock read, random call count, received message and console command ([below](#replay-recordings)) |
+| `movelog start --replay` | a replay recording of the next level: also the seed, every clock read, random call count, received message, input event and console command, and the state at the level start ([below](#replay-recordings)) |
+| `movelog start --replay --now` | a replay recording from now, in the running level; the file says it cannot be replayed from its start |
 | `movelog replay` | the replay capture in this page: seed, first random values, stream size, whether it starts at page load |
 | `movelog stop` | stops now and closes the file (with an end event) |
 | `movelog mark <label>` | writes a label at this frame (`good`, `fail`, `boost` …) |
@@ -118,18 +119,27 @@ is named `…_unknown.pb2ml` and its header's map id is empty.
 ## Replay recordings
 
 A replay recording is complete enough to replay the match or level exactly: run the unmodified game
-again from page load with the same seed and feed it the same clock values, network messages and
-commands in the same order. The format: [movelog format](../formats/movelog.md#replay-recordings).
+again from page load with the same seed and feed it the same clock values, network messages, input
+events and commands in the same order; or begin at the level start from the state the file holds. The format: [movelog format](../formats/movelog.md#replay-recordings).
 
 To make one:
 
 1. Start the app with the capability on: `PB2_FEATURES=+movelog.replay npm start` (or
    `"movelog.replay": true` in `data/features.json`). It is off by default because it changes how the
    page starts (below).
-2. Reload the page or start the level soon after the page loads: the file holds everything since page
-   load, and a replay starts there.
-3. `movelog start --replay` (add `--keep` for every next match). `movelog stop` ends it.
-   `movelog replay` shows what the page noted so far.
+2. In a menu, before the level: `movelog start --replay` (add `--keep` for every next level). It says the
+   recording starts at the next level start.
+3. Start the level and play. `movelog stop` ends it; leaving the level ends it too.
+4. `movelog info 1` shows "Start: at a level start", the difficulty, the save's size, the features on and
+   the input counts. `movelog replay` shows what the page noted so far.
+
+Typed while a level runs, `movelog start --replay` says the level is already running and starts at the
+next level start (the next level, or the same one started again). `movelog start --replay --now` starts in
+the running level, as version 2 did; its START chunk says "mid-level", because the state at its first
+frame is not a known starting point.
+
+Reload the page or start soon after it loads if you want a short file: the file holds everything since
+page load (the stream a replay from page load needs) as well as the start state.
 
 What the capability does, from app start:
 
@@ -155,6 +165,27 @@ What the capability does, from app start:
   (`connection.js:375-377`, `:361-368`), the way netlog and the lobby task guard do. Each packet is noted
   before the game handles it, with netlog's redaction.
 - **Commands.** Every console line run is noted in the stream and, while recording, as a command event.
+- **Input events.** The same script adds listeners on the window, in the capture phase, before any game
+  script runs, for `keydown`, `keyup`, `pointermove`, `mousedown`, `mouseup`, `click`, `contextmenu`,
+  `wheel`, `mouseover`, `mouseout`, `focus`, `blur`, `input`, `visibilitychange`, `pointerlockchange`,
+  `resize` and `load` (`src/features/movelog/adapters/input-capture.ts`). They are passive and only read
+  the event: the game gets every event as before. Each event is noted the moment it arrives, so its place
+  among the clock reads and the frame it arrives before are in the stream. The values are stored exactly:
+  `code`, `key`, `keyCode` (what the game reads, `frame2.js:26131-27778`), `which`, `repeat`, the
+  modifiers; `clientX`/`clientY`, `pageX`/`pageY`, `movementX`/`movementY` as doubles, the buttons; the
+  wheel's deltas; the window size and pixel ratio on start and every resize. The game's own pointer
+  (`mouseX`, `mouseY`) is written every 60 frames as a check, and the start state holds the stage scale and
+  offset it maps the pointer with. Keys typed into a password field or the console's own input keep no text.
+  An event a console bind, hotkey or free camera kept from the game is marked (format: "The app kept it from
+  the game").
+- **Start state.** At the frame the recording starts, the START chunk holds the game save
+  (`localStorage` `plazma_burst2`, with `first_login_proof` hidden; other `localStorage` keys by name and
+  size only), the difficulty, the game's settings globals, the map text's SHA-256, the view and stage
+  scale, the pointer lock, the game pointer, the console's frame count and the stream's counters (random
+  calls, clock reads, bytes) at that point.
+- **Features.** The REPLAY chunk lists the features and capabilities that were on, which feature each
+  changed console setting belongs to, and the key binds, so `movelog info` can list the settings that were
+  inert because their feature was off.
 
 Why the script comes first: the game keeps its own copy of `Date.now` in an `ENTER_FRAME` check that
 reloads the page when `Date.now` is no longer that function (`frame2.js:27725-27752`; on in
@@ -167,7 +198,8 @@ What it holds and does not:
 
 - **It holds other players' data.** Received messages carry other players' nicknames, chat, positions
   and match details. Only the parts netlog hides are hidden: passwords in `AUTHENTICATE`, `JOIN_MATCH`
-  and `CREATE_MATCH`. Share a replay recording as you would a netlog.
+  and `CREATE_MATCH`. It also holds your game save (its `first_login` included, the login proof hidden)
+  and what you typed into the game's chat. Share a replay recording as you would a netlog.
 - **The app's own clock reads are left out** while it runs its frame hooks, ticks, input handlers and
   commands (`src/console/kernel/core/tool-time.ts`); its random calls are counted apart (kind 4), because
   they move the sequence on. Reads by the app's code outside those (a `fetch` answer, the page core's
@@ -177,14 +209,19 @@ What it holds and does not:
   is milliseconds from it. `requestAnimationFrame` timestamps are not read by the game (its loops,
   `main.js:176-186`, `:1276-1292`, take none). The order `setTimeout`, `setInterval` and socket callbacks
   run in is not stored; the clock values and messages in between are.
-- **Stock or not:** the REPLAY chunk says whether hooks, mods and the lobby task guard were on and which
-  console settings differ from their defaults; commands are in the stream.
+- **Stock or not:** the REPLAY chunk says whether hooks, mods and the lobby task guard were on, which
+  console settings differ from their defaults and whether key binds are set, and lists every feature and
+  capability that was on; commands are in the stream.
+- **Not noted:** which game element a hover or a click on the game's own HTML (menus, chat) hit: only its
+  kind (body, canvas, text field, other element). Typed text in a game text field is in the `input` events;
+  composition (IME) events are not.
 - **Memory:** the page keeps the stream since page load, up to 32 MB (about an hour and a half of
   singleplayer). Past that it starts again: `movelog replay` says the stream was cut, a recording made
   after that says it does not start at page load, and one being made gets a restart flag.
 
-Size: about 380 KB a minute in singleplayer (measured, [format](../formats/movelog.md#size)), plus the
-stream from page load (55 KB in the smoke test); an estimated 0.5 to 1 MB a minute in a full match.
+Size: about 180 KB a minute in singleplayer with the mouse moving (measured, version 2 took 210 KB in the
+same run, [format](../formats/movelog.md#size)), plus the stream from page load (about 46 KB in that run)
+and 10 KB for the start state; an estimated 0.5 to 1 MB a minute in a full match.
 
 ## Turning it off
 

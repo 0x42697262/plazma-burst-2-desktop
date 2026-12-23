@@ -1,9 +1,10 @@
-export const FORMAT_VERSION = 2;
+export const FORMAT_VERSION = 3;
+export const INPUT_VERSION = 3;
 export const MAGIC_BYTES = 5;
 export const FILE_START_BYTES = MAGIC_BYTES + 1;
 export const CHUNK_HEAD_BYTES = 5;
 
-export const CHUNK = Object.freeze({ header: 1, string: 2, player: 3, frame: 4, event: 5, replay: 6, stream: 7 });
+export const CHUNK = Object.freeze({ header: 1, string: 2, player: 3, frame: 4, event: 5, replay: 6, stream: 7, start: 8 });
 
 export const FIELD_BIT = Object.freeze({ position: 0, delta: 1, velocity: 2, aim: 3, keys: 4, state: 5, hp: 6, gun: 7, control: 8, crouch: 9 });
 export const FIELD_BITS: readonly number[] = Object.freeze(Object.values(FIELD_BIT));
@@ -28,6 +29,7 @@ export const STEP_SCALE = 1000;
 export const HP_PERCENT = 100;
 export const CROUCHING_FROM = 0.5;
 export const KEYFRAME_FRAMES = 60;
+export const POINTER_CHECK_FRAMES = 60;
 export const TELEPORT_PX = 400;
 export const TELEPORT_UNITS = TELEPORT_PX * POSITION_SCALE;
 export const NO_GUN = 0xffff;
@@ -51,7 +53,35 @@ export const HEX_BYTE_WIDTH = 2;
 
 export const WRITER_START_BYTES = 256;
 
-export const STREAM_KIND = Object.freeze({ sameDate: 0, date: 1, performance: 2, random: 3, toolRandom: 4, message: 5, performanceMicros: 6, command: 7 });
+export const STREAM_KIND = Object.freeze({ sameDate: 0, date: 1, performance: 2, random: 3, toolRandom: 4, message: 5, performanceMicros: 6, tagged: 7 });
+export const PERFORMANCE_FORM = Object.freeze({ raw: 0, coarse: 1, repeatOffset: 1 });
+export const COARSE_STEPS_PER_MS = 10;
+export const DOUBLE_MANTISSA_BITS = 52;
+export const BINARY_BASE = 2;
+export const DOUBLE_EXPONENT_SHIFT = 4;
+export const DOUBLE_EXPONENT_MASK = 0x7ff;
+export const DOUBLE_EXPONENT_BIAS = 1023;
+export const STREAM_TAG = Object.freeze({
+  command: 0, keyDown: 1, keyUp: 2, pointerMove: 3, mouseDown: 4, mouseUp: 5, click: 6, contextMenu: 7, wheel: 8, focus: 9, blur: 10,
+  visibility: 11, pointerLock: 12, view: 13, gamePointer: 14, mouseOver: 15, mouseOut: 16, input: 17,
+});
+export type StreamTag = typeof STREAM_TAG[keyof typeof STREAM_TAG];
+export const INPUT_FLAG_BIT = Object.freeze({ shift: 0, ctrl: 1, alt: 2, meta: 3, synthetic: 4, appTook: 5, redacted: 6 });
+export const TARGET = Object.freeze({ window: 0, document: 1, body: 2, canvas: 3, textField: 4, element: 5, app: 6, none: 7 });
+export const KEY_LOCATION_MASK = 0b11;
+export const KEY_EVENT_BIT = Object.freeze({ repeat: 2, composing: 3 });
+export const MOUSE_BIT = Object.freeze({ page: 0, movement: 1 });
+export const VISIBILITY = Object.freeze({ visible: 0, hidden: 1, other: 2 });
+export const NUMBER_FORM = Object.freeze({ whole: 0, single: 1, double: 3 });
+export const NUMBER_FORM_STEP = 2;
+export const NUMBER_FORM_SINGLE_STEP = 4;
+export const EXACT_WHOLE_MAX = 2 ** 50;
+export const START_KIND = Object.freeze({ levelStart: 0, midLevel: 1 });
+export const DIFFICULTY = Object.freeze({ unknown: 0, easy: 1, normal: 2, hard: 3, impossible: 4 });
+export const STORAGE_FLAG_BIT = Object.freeze({ redacted: 0, notStored: 1 });
+export const SHA256_BYTES = 32;
+export const VIEW_NUMBERS = 7;
+export const HASH_SHOWN_CHARACTERS = 16;
 export const MICROSECONDS_PER_MS = 1000;
 export type StreamKind = typeof STREAM_KIND[keyof typeof STREAM_KIND];
 export const STREAM_KIND_BITS = 3;
@@ -62,7 +92,7 @@ export const VARINT_BASE = 128;
 export const ZIGZAG_FACTOR = 2;
 export const PREAMBLE_FRAME = 0xffffffff;
 export const STREAM_FLAG_BIT = Object.freeze({ restart: 0 });
-export const STOCK_BIT = Object.freeze({ hooks: 0, mods: 1, settings: 2, taskGuard: 3 });
+export const STOCK_BIT = Object.freeze({ hooks: 0, mods: 1, settings: 2, taskGuard: 3, binds: 4 });
 export const FIRST_RANDOMS = 20;
 export const STREAM_BYTES_MAX = 32 * 1024 * 1024;
 export const STREAM_CHUNK_BYTES_MAX = 1024 * 1024;

@@ -1,10 +1,11 @@
-# The movement log, format v2
+# The movement log, format v3
 
 The file the `movelog` feature writes ([movelog](../features/movelog.md)): every recorded player's movement
 and inputs, once per game frame. A replay recording (`movelog start --replay`) also holds what a replay
 needs to run the unmodified game again with the same inputs: the random seed, every clock read, every
-received network message and every console command, in order. This page is the source of truth for the
-format; the writer and the reader in `src/features/movelog/domain/` follow it.
+received network message, every input event the page got and every console command, in order, and the
+state at its start (the game save, difficulty, settings, which features were on). This page is the source
+of truth for the format; the writer and the reader in `src/features/movelog/domain/` follow it.
 
 Binary, not compressed, little-endian throughout. File name:
 
@@ -24,13 +25,29 @@ start in the same second on the same map get `-2`, `-3` … before the extension
 | string | 2 + n | u16 byte length n, then n bytes of UTF-8. Longer text is cut at 65535 bytes |
 | varint | 1 to 8 | unsigned LEB128: 7 bits a byte, low bits first, the top bit set on every byte but the last; up to 2^53 |
 | zigzag | | a signed whole number as an unsigned one: 0, −1, 1, −2 … become 0, 1, 2, 3 … |
+| text | 1 + n | varint byte length n, then n bytes of UTF-8 (version 3) |
+| long string | 4 + n | u32 byte length n, then n bytes of UTF-8 (version 3) |
+| exact | 1 to 9 | a double, stored so it reads back bit for bit, as a change from a base value the field names (0 when none); see [Exact numbers](#exact-numbers) |
+
+### Exact numbers
+
+A varint `h`, then:
+
+| `h` | Value |
+|---|---|
+| even | base + unzigzag(h / 2): the value minus the base is a whole number of at most 2^50, and adding it back gives the value exactly (not −0) |
+| h mod 4 = 1 | both the value and the base are float32 values: the value's float32 bit pattern is the base's plus unzigzag((h − 1) / 4) |
+| 3 | an f64 follows: the value |
+
+Mouse coordinates are whole pixels at a pixel ratio of 1 and float32 values otherwise, so a move costs
+one or two bytes a coordinate.
 
 ## File
 
 | Bytes | Value |
 |---|---|
 | 5 | magic, ASCII `PB2ML` (Plazma Burst 2 movement log) |
-| 1 | format version, u8 = 2 |
+| 1 | format version, u8 = 3 |
 | … | chunks, to the end of the file |
 
 ## Chunks
@@ -50,6 +67,7 @@ start in the same second on the same map get `-2`, `-3` … before the extension
 | 5 | EVENT | when something happens |
 | 6 | REPLAY | replay recordings only: once, right after HEADER |
 | 7 | STREAM | replay recordings only: the stream from page load (frame 0xFFFFFFFF), then one per frame that has entries |
+| 8 | START | replay recordings only (version 3): once, after the stream from page load and before the first FRAME |
 
 A reader:
 - skips a chunk whose type it does not know, by its length;
@@ -207,7 +225,9 @@ An event comes after the FRAME chunk of its frame. A file without an end event w
 
 ## Replay recordings
 
-Version 2 adds the chunks below. A recording made without `--replay` has neither, and is a version 1
+Version 2 adds the chunks below; version 3 adds input entries to the stream, the START chunk and four
+fields at the end of REPLAY, and stores repeated `performance.now` values more compactly. A version 3
+reader reads version 1 and 2 files: a version 2 REPLAY chunk ends after `settings`. A recording made without `--replay` has neither, and is a version 1
 file in all but its version byte. A version 2 reader reads version 1 files.
 
 ### REPLAY (type 6)
@@ -221,6 +241,13 @@ file in all but its version byte. A version 2 reader reads version 1 files.
 | complete | u8 | 1 when the stream starts at page load; 0 when the app dropped its start (over 32 MB, see below) |
 | stock | u8 | what was not the stock game when the recording started, see [Stock](#stock) |
 | settings | string | the console settings that differ from their defaults, `key=value` joined by `; `, keys sorted |
+| features | long string | version 3: the features that were on, ids sorted, joined by `,` |
+| capabilities | long string | version 3: the capabilities that were on (their feature on too), ids sorted, joined by `,` |
+| setting owners | long string | version 3: for each key in `settings`, `key=owner`, where the owner is the capability (or, without one, the feature) the setting belongs to; joined by `; ` |
+| binds | long string | version 3: the console key binds, `key=command` joined by `; `, keys sorted; a held, pass or toggle bind's key ends in `:hold`, `:pass` or `:toggle` |
+
+A setting whose owner is in neither list was inert: its feature or capability was off, so nothing read it.
+`movelog info` and `movelog dump` list those as inert settings.
 
 With the seed, a fresh page's `Math.random()` gives the same values in the same order, so the
 random calls are counted, not stored. The first values let a replay check that the seed took.
@@ -239,8 +266,9 @@ run. It comes before frame N's FRAME chunk. The first STREAM chunks (frame 0xFFF
 everything from page load to the start of the recording; a long one is split into chunks of up to
 1 MB, each ending at an entry. A frame with no entries has no STREAM chunk.
 
-Read the entries of every STREAM chunk in file order as one stream. The last `Date.now` value and the
-last `performance.now` value start at 0 at the start of the file and at a chunk with the restart flag.
+Read the entries of every STREAM chunk in file order as one stream. The last `Date.now` value, the last
+`performance.now` values (whole microseconds, tenths, any), the last mouse position and the last game
+pointer start at 0 (or none) at the start of the file and at a chunk with the restart flag.
 A restart means entries were lost just before this chunk: the app dropped the stream it kept because it
 went over 32 MB.
 
@@ -254,16 +282,69 @@ value follows as a varint.
 | 0 | `Date.now()` returned the same value as the last one, value times | the count | none |
 | 1 | `Date.now()` | zigzag of the change from the last `Date.now` value | none |
 | 2 | `performance.now()`, not in whole microseconds | 0 | f64, the value |
+| 2 | `performance.now()` in 100 µs steps with float noise (version 3) | 1 | varint zigzag of the change in tenths of a millisecond from the last such value, then varint zigzag of the noise in units of the last place of the tenths value: value = t / 10 + n × ulp(t / 10), where ulp is 2^(exponent − 52) |
+| 2 | `performance.now()` returned the same value as the last `performance.now` read, value − 1 times (version 3) | 2 or more | none |
 | 3 | `Math.random()` called by the game, value times in a row | the count | none |
 | 4 | `Math.random()` called by the app's own code, value times in a row | the count | none |
 | 5 | a network message received | the connection number: 1 for the first connection that received anything in this page, 2 for the next … | varint byte length, then the packet as UTF-8 |
 | 6 | `performance.now()` in whole microseconds | zigzag of the change, in µs, from the last `performance.now` value | none |
-| 7 | a console command run | 0 | varint byte length, then the line as UTF-8, masked as the console echoes it |
+| 7 | a tagged entry: the value is the tag, see [Tagged entries](#tagged-entries) | the tag | per tag |
 
 A message is the packet string exactly as the game's connection received it (`connRecv`, `$AoH1e`
 in v1769098419, `connection.js:763`), before the game handles it, with the parts netlog hides
 replaced by `‹redacted›` ([netlog](../features/netlog.md#secrets-are-never-written)). A packet with no
 such part is stored byte for byte.
+
+#### Tagged entries
+
+Kind 7. Tag 0 is a console command, as in version 2: a text, the line masked as the console echoes it.
+Every other tag is an input event (version 3), noted the moment the page got it, before the game's own
+listeners. Except the game pointer, each starts with two bytes:
+
+| Field | Type | Meaning |
+|---|---|---|
+| flags | u8 | bit 0 Shift, 1 Ctrl, 2 Alt, 3 Meta (held, for key, mouse and wheel events); bit 4 synthetic (`isTrusted` false); bit 5 the app kept it from the game (see below); bit 6 redacted (the text parts are empty) |
+| target | u8 | 0 window, 1 document, 2 body, 3 a canvas, 4 a text field (`INPUT`, `TEXTAREA`, content-editable), 5 another element, 6 an element of the app's own UI, 7 none |
+
+| Tag | Event (DOM type) | Then |
+|---|---|---|
+| 1, 2 | key down, key up (`keydown`, `keyup`) | u8: bits 0-1 `location`, bit 2 `repeat`, bit 3 `isComposing`; varint `keyCode`; varint `which`; text `code`; text `key` |
+| 3 | pointer move (`pointermove`) | mouse fields |
+| 4, 5, 6, 7 | mouse down, mouse up, click, context menu (`mousedown`, `mouseup`, `click`, `contextmenu`) | mouse fields |
+| 8 | wheel (`wheel`) | mouse fields, then u8 `deltaMode`, exact `deltaX`, `deltaY`, `deltaZ` |
+| 9, 10 | focus, blur (`focus`, `blur`, any element or the window) | none |
+| 11 | visibility (`visibilitychange`) | u8: 0 visible, 1 hidden, 2 other |
+| 12 | pointer lock (`pointerlockchange`) | u8: the target kind of `document.pointerLockElement`, 7 when none |
+| 13 | view: once when the tap starts, then on `load` and every `resize`, before the game's `onresize` | exact `innerWidth`, `innerHeight`, `devicePixelRatio`, `document.body.clientWidth`, `clientHeight`, `scrollX`, `scrollY` |
+| 14 | game pointer: the game's `mouseX`, `mouseY` (stage pixels, 0…800 and 0…400) at this frame, a check of the mapping from page to stage; written at a recording's first frame and every 60 frames after, when it changed. No flags or target | exact x, exact y, each from the last game pointer |
+| 15, 16 | mouse over, mouse out (`mouseover`, `mouseout`) | mouse fields |
+| 17 | text input (`input`) | text: the field's value |
+
+Mouse fields:
+
+| Field | Type | Meaning |
+|---|---|---|
+| bits | u8 | bit 0 `pageX`/`pageY` follow (they differ from `clientX`/`clientY`); bit 1 `movementX`/`movementY` follow (not both 0) |
+| button | varint | zigzag of `button` (−1 for a move) |
+| buttons | u8 | `buttons` |
+| clientX, clientY | exact | from the last mouse event's `clientX`, `clientY` |
+| pageX, pageY | exact | when bit 0: from this event's `clientX`, `clientY` |
+| movementX, movementY | exact | when bit 1 |
+
+The game reads `pageX`/`pageY` while the pointer is free and `movementX`/`movementY` while it is locked
+(`main.js:1340-1369` in v1769098419), and maps them to the stage with the scale and offset its
+`onresize` computes from `innerWidth` and `innerHeight` (`main.js:859-897`); the view entries and the
+START chunk hold those.
+
+**Redacted.** A key or text input event whose target is a password field or the app's own UI (the
+console's input) keeps no text: `code`, `key` and the value are empty and `keyCode` and `which` are 0.
+Console commands are in the stream as commands.
+
+**The app kept it from the game.** The tap's listeners are the first ones on the window, in the capture
+phase. Once the console has started, a second listener on the document, added after the console's and
+the features' own, clears bit 5 when an event reaches it; an event the app stopped before (a bound key,
+the console's hotkey, a held mouse bind, free camera's drag) keeps bit 5. Events whose target is the
+window (window focus and blur, `resize`) never have it. Events before the console started never have it.
 
 Reads the app's own code makes while it runs its frame hooks, ticks, input handlers and console
 commands are left out, because the game never sees them; its random calls are kept as kind 4,
@@ -277,9 +358,41 @@ because they move the random sequence on.
 | 1 | the `mods` feature was on (a mod may replace the game's files) |
 | 2 | console settings differ from their defaults (listed in `settings`) |
 | 3 | the `lobby_task_guard` feature was on: on a private server it changes `RELIABLE_TASK` messages before the game runs them; the file holds them as received |
-| 4-7 | reserved, 0 |
+| 4 | console key binds are set (version 3; listed in `binds`): a bound key may be kept from the game |
+| 5-7 | reserved, 0 |
 
 A value of 0 is the stock game. Commands are in the stream and as events.
+
+### START (type 8)
+
+The state at the recording's first frame, so a replay can begin there. Version 3; written right after
+the stream from page load, before frame 0.
+
+| Field | Type | Meaning |
+|---|---|---|
+| kind | u8 | 0: the recording started at a level start (the first frame of a level, or of a round restart); 1: it started mid-level (`--now`), so it cannot be replayed from its start |
+| page frame | u32 | the console's frame count since it started (its `ENTER_FRAME` hook), at this frame |
+| random calls | f64 | `Math.random()` calls in this page so far, the game's and the app's |
+| Date.now reads | f64 | `Date.now` reads noted in the stream so far (since page load, or since its last restart) |
+| performance.now reads | f64 | the same for `performance.now` |
+| stream bytes | f64 | the stream's length so far: the stream before this point is the STREAM chunks of frame 0xFFFFFFFF |
+| difficulty | u8 | 0 unknown, 1 easy, 2 normal, 3 hard, 4 impossible: from `LOW_HPS` and the names `difficultyEasy`, `difficultyHard` ([find-names](../operations/find-names.md)) |
+| multiplayer | u8 | 1 in a multiplayer match (the game's `mp`) |
+| map hash | 32 bytes | SHA-256 of the level's map text as the game holds it (`mapText`) |
+| map bytes | u32 | its length in UTF-8 bytes |
+| game settings | long string | JSON, keys sorted: the game's globals the simulation and input read (`UNLIMITED_SCREEN_REFRESH_RATE`, `FRAME_INTERPOLATION`, `CUSTOM_FPS_LIMIT`, `RENDER_RESOLUTION`, `SPRITE_DETAILS`, `LOCK_CURSOR`, `CURSOR_SENSITIVITY`, `MOUSE_WHEEL`, `OVERSCROLL`, `VIOLENCE`, `QUICK_SAVE_ENABLED`, `CAMPAIGN_ABILITY`, `LOW_HPS`, `LEVEL_POINTER`, `SCREEN_FADE_EFFECTS`, `gravity`, `system_non_stop`) and, by their find-names key, `fpsChoice`, `lowPhysics`, `zoom`, `mp`, `customMap`, `mapId`, `difficultyEasy`, `difficultyHard`. A global the build lacks is left out |
+| view | 8 × f64 | `innerWidth`, `innerHeight`, `devicePixelRatio`, the game canvas's `width`, `height`, its `style.left`, `style.top` in pixels and the scale of its `style.transform`: the stage scale and offset the game maps the pointer with |
+| pointer lock | u8 | the target kind of `document.pointerLockElement`, 7 when none |
+| game pointer | 2 × f64 | the game's `mouseX`, `mouseY` |
+| storage count | u16 | |
+| storage | … | per item: name string, flags u8 (bit 0 secrets hidden, bit 1 not kept), byte length u32 of the stored text, long string text |
+
+Storage: the game reads its save from `localStorage` `plazma_burst2` (`SharedObject.getLocal`,
+`frame1.js:457`, `flash.js:4047-4060`). It is kept in full, with the value of `first_login_proof` replaced
+by `‹redacted›` (bit 0) when it has one. Every other `localStorage` key is listed by name and length with
+bit 1 and no text: the app's own settings, and in the Sad Burst clients keys that may hold a saved login.
+Not stored: the sprite sheet cache in IndexedDB (`localforage`, `spritesheets.js:2320`), which only holds
+pictures, and the `login` and `password` cookies (`flash.js:12-13`).
 
 ## Filter
 
@@ -315,12 +428,25 @@ file (`data/maps/<map id>.xml`).
 
 ## Size
 
-Replay recordings: measured with `npm run smoke` on `jeka01-selfboost` at 60 FPS, singleplayer, 34.6 s,
-2080 frames: 279 KB, of which 55 KB is the stream from page load. Without it, about 380 KB a
-minute: 270 KB a minute of stream (about 2000 `Date.now` and 500 `performance.now` reads a second)
-and the frames. Multiplayer adds the received messages and the other players' records, an estimated
-0.5 to 1 MB a minute in all.
+Replay recordings, version 3 against version 2, measured on the same scripted run: the app started with
+`PB2_FEATURES=+movelog.replay` and driven over the DevTools protocol as `npm run smoke` drives it,
+`jeka01-selfboost` from its map file, singleplayer, about 43 s in the level (until the character died),
+the mouse moving in whole pixels about 38 times a second, a click every 2 s, a key every 1.5 s:
+
+| | Version 2 | Version 3 |
+|---|---|---|
+| a minute in the level, without the stream from page load | 211 KB | 182 KB |
+| of it, the stream | 148 KB | 108 KB (of which inputs 24 KB) |
+| of it, the frames | 62 KB | 61 KB |
+| once per file: REPLAY and START | 0.2 KB | 2.3 KB and 7.3 KB (6.7 KB of it the save) |
+
+Version 3 is smaller although it holds every input: in this run 9000 `performance.now` reads took 65 KB as
+raw f64 in version 2; read again with the same value about half the time, and otherwise 100 µs steps with
+float noise, they take about 2.7 bytes each in version 3 (`Date.now` reads, about 3600 a second here,
+are already a byte or less each). A pointer move costs 10 bytes. The stream from page load was about
+46 KB.
 
 At 60 FPS a frame costs 18 bytes (chunk head and FRAME fields), about 1.1 KB a second. A moving
 player adds about 10 to 20 bytes a frame (position change, velocity, often aim); a keyframe is
-28 bytes with every field.
+28 bytes with every field. Multiplayer adds the received messages and the other players' records, an
+estimated 0.5 to 1 MB a minute in all.

@@ -1,5 +1,5 @@
 import {
-  EVENT_TAG, FRAME_FLAG_BIT, MILLISECONDS_PER_SECOND, NO_GUN, NO_SLOT, PENDING_BYTES_MAX, PREAMBLE_FRAME, ROLE, SEND_BYTES_MAX, STEP_SCALE, STREAM_CHUNK_BYTES_MAX, STREAM_FLAG_BIT, type Role,
+  EVENT_TAG, FRAME_FLAG_BIT, MILLISECONDS_PER_SECOND, NO_GUN, NO_SLOT, PENDING_BYTES_MAX, POINTER_CHECK_FRAMES, PREAMBLE_FRAME, ROLE, SEND_BYTES_MAX, START_KIND, STEP_SCALE, STREAM_CHUNK_BYTES_MAX, STREAM_FLAG_BIT, STREAM_TAG, type Role,
 } from '../constants.ts';
 import { RECORDING_STATE, type RecordingState } from '../keys.ts';
 import { RECORDER_TEXT } from '../text.ts';
@@ -10,7 +10,9 @@ import { EVERYONE, describeFilter, passesFilter, type Filter } from '../domain/f
 import { loginHash } from '../domain/login-hash.ts';
 import { isDeadReading, sampleOf, type CharacterReading } from '../domain/sample.ts';
 import { recordingIdOf, scopeKeyOf } from '../domain/scope.ts';
-import { eventChunk, fileStart, frameChunks, headerChunk, playerChunk, replayChunk, streamChunk, stringChunk } from '../domain/writer.ts';
+import { eventChunk, fileStart, frameChunks, headerChunk, playerChunk, replayChunk, startChunk, streamChunk, stringChunk } from '../domain/writer.ts';
+import type { StartState } from '../domain/format.ts';
+import type { StartCounters } from '../adapters/start-state.ts';
 import { splitAtEntries } from '../domain/stream.ts';
 import type { ReplayTap } from '../adapters/replay-tap.ts';
 import type { StockState } from '../domain/stock.ts';
@@ -41,7 +43,12 @@ export type ChunkSink = Readonly<{
 
 export type RecorderSettings = Readonly<{ auto(): boolean; maps(): readonly string[] }>;
 
-export type ReplaySource = Readonly<{ tap(): ReplayTap | null; stock(): StockState }>;
+export type ReplaySource = Readonly<{
+  tap(): ReplayTap | null;
+  stock(): StockState;
+  startState?(counters: StartCounters): StartState;
+  gamePointer?(): Readonly<{ x: number; y: number }> | null;
+}>;
 
 export type RecorderDeps = Readonly<{
   game: MovelogGame;
@@ -52,7 +59,7 @@ export type RecorderDeps = Readonly<{
   replay?: ReplaySource | null;
 }>;
 
-export type StartOptions = Readonly<{ keep: boolean; filter: Filter; replay?: boolean }>;
+export type StartOptions = Readonly<{ keep: boolean; filter: Filter; replay?: boolean; now?: boolean }>;
 
 type StreamCursor = { tap: ReplayTap; epoch: number; offset: number };
 
@@ -79,6 +86,8 @@ type Session = {
   rateCount: number;
   rate: number;
   stream: StreamCursor | null;
+  startKind: number | null;
+  pointer: Readonly<{ x: number; y: number }> | null;
 };
 
 export type RecorderStatus = Readonly<{
@@ -96,6 +105,7 @@ export type RecorderStatus = Readonly<{
   dropped: number;
   error: string | null;
   replay: boolean;
+  replayStart: number | null;
 }>;
 
 export type StopResult = Readonly<{ file: string | null; made: number }>;
@@ -108,6 +118,9 @@ export function createRecorder({ game, sink, settings, now, onPageHide, replay =
   let lastAutoScope: string | null = null;
   let lastClosed: Outbox | null = null;
   let started = 0;
+  let pageFrame = 0;
+  let wasInLevel = false;
+  let lastLevelToken: unknown;
   const outboxes = new Set<Outbox>();
 
   const scopeKey = (): string => scopeKeyOf({ multiplayer: game.multiplayer(), matchId: game.matchId(), mapId: game.mapId() });
@@ -124,7 +137,9 @@ export function createRecorder({ game, sink, settings, now, onPageHide, replay =
     }
   }
 
-  function open(options: StartOptions): Session {
+  const waitsForLevelStart = (options: StartOptions): boolean => !!options.replay && !options.now;
+
+  function open(options: StartOptions, kind: number = START_KIND.levelStart): Session {
     const startMs = now();
     const mapId = game.mapId() ?? '';
     const role = roleNow();
@@ -132,14 +147,22 @@ export function createRecorder({ game, sink, settings, now, onPageHide, replay =
     const presentFields = game.presentFields();
     const opened: Session = {
       outbox, options, startMs, frame: -1, encoder: createRecordEncoder(presentFields), strings: new Map(), stringsWritten: new Set(), players: new Map(), dead: new Map(),
-      scopeKey: scopeKey(), levelToken: game.levelToken(), paused: false, role, dropped: 0, rateStart: startMs, rateCount: 0, rate: 0, stream: null,
+      scopeKey: scopeKey(), levelToken: game.levelToken(), paused: false, role, dropped: 0, rateStart: startMs, rateCount: 0, rate: 0, stream: null, startKind: null, pointer: null,
     };
     push(outbox, [fileStart(), headerChunk({
       gameBuild: game.gameBuild(), mapId, matchId: game.multiplayer() ? game.matchId() : '', role, ranked: game.ranked(), startTime: startMs,
       localSlot: role === ROLE.spectator ? NO_SLOT : game.localSlot(), filter: describeFilter(options.filter), presentFields,
     })]);
     const tap = options.replay ? replay?.tap() ?? null : null;
-    if (tap && replay) opened.stream = openStream(outbox, tap, replay.stock());
+    if (tap && replay) {
+      opened.stream = openStream(outbox, tap, replay.stock());
+      opened.startKind = kind;
+      if (replay.startState) {
+        push(outbox, [startChunk(replay.startState({
+          kind, pageFrame, randomCalls: tap.randomCalls(), dateReads: tap.dateReads(), performanceReads: tap.performanceReads(), streamBytes: opened.stream.offset,
+        }))]);
+      }
+    }
     outboxes.add(outbox);
     session = opened;
     return opened;
@@ -153,7 +176,10 @@ export function createRecorder({ game, sink, settings, now, onPageHide, replay =
     const epoch = tap.epoch();
     const preamble = tap.take(0);
     push(outbox, [
-      replayChunk({ seed: tap.seed, firstRandoms: tap.firstRandoms(), randomCallsBefore: tap.randomCallsAtEpoch(), complete: epoch === 0, stock: stock.stock, settings: stock.settings }),
+      replayChunk({
+        seed: tap.seed, firstRandoms: tap.firstRandoms(), randomCallsBefore: tap.randomCallsAtEpoch(), complete: epoch === 0, stock: stock.stock, settings: stock.settings,
+        features: stock.features, capabilities: stock.capabilities, settingOwners: stock.settingOwners, binds: stock.binds,
+      }),
       ...streamChunks(PREAMBLE_FRAME, 0, preamble),
     ]);
     return { tap, epoch, offset: preamble.length };
@@ -265,13 +291,36 @@ export function createRecorder({ game, sink, settings, now, onPageHide, replay =
     return !!mapId && settings.maps().includes(mapId) && scopeKey() !== lastAutoScope;
   }
 
+  function notePointer(current: Session): void {
+    const tap = current.stream?.tap;
+    const isCheckFrame = current.frame % POINTER_CHECK_FRAMES === 0;
+    const pointer = tap && isCheckFrame ? replay?.gamePointer?.() ?? null : null;
+    if (!tap || !pointer) return;
+    const last = current.pointer;
+    const isSame = last !== null && Object.is(last.x, pointer.x) && Object.is(last.y, pointer.y);
+    if (isSame) return;
+    current.pointer = pointer;
+    tap.input({ tag: STREAM_TAG.gamePointer, x: pointer.x, y: pointer.y });
+  }
+
+  function openArmed(options: StartOptions, levelStarted: boolean): void {
+    if (waitsForLevelStart(options) && !levelStarted) return;
+    if (!options.keep) armed = null;
+    open(options, levelStarted ? START_KIND.levelStart : START_KIND.midLevel);
+  }
+
   function frame(): void {
+    pageFrame++;
     const inLevel = game.inLevel();
     const loading = game.loading();
+    const token = inLevel ? game.levelToken() : undefined;
+    const levelStarted = inLevel && (!wasInLevel || token !== lastLevelToken);
+    wasInLevel = inLevel;
+    if (inLevel) lastLevelToken = token;
     if (session && !inLevel && !loading) close(session);
     else if (session && inLevel && scopeKey() !== session.scopeKey) close(session);
     if (!session && inLevel) {
-      if (armed) open(armed);
+      if (armed) openArmed(armed, levelStarted);
       else if (wantsAuto()) {
         lastAutoScope = scopeKey();
         open({ keep: false, filter: EVERYONE });
@@ -280,12 +329,12 @@ export function createRecorder({ game, sink, settings, now, onPageHide, replay =
     const current = session;
     if (!current) return;
     current.frame++;
+    notePointer(current);
     writeStream(current, current.frame);
     if (!inLevel || !game.running()) {
       current.paused = true;
       return;
     }
-    const token = game.levelToken();
     if (token !== current.levelToken) {
       current.levelToken = token;
       push(current.outbox, [eventChunk({ frame: current.frame, tag: EVENT_TAG.roundRestart })]);
@@ -298,13 +347,14 @@ export function createRecorder({ game, sink, settings, now, onPageHide, replay =
   function start(options: StartOptions): RecordingState {
     if (session) throw new Error(RECORDER_TEXT.alreadyRecording);
     if (options.replay && !replay?.tap()) throw new Error(RECORDER_TEXT.noReplayTap);
-    if (!game.inLevel()) {
-      if (!options.keep) throw new Error(RECORDER_TEXT.notInLevel);
+    const startsNow = game.inLevel() && !waitsForLevelStart(options);
+    if (!startsNow) {
+      if (!options.keep && !waitsForLevelStart(options)) throw new Error(RECORDER_TEXT.notInLevel);
       armed = options;
       return RECORDING_STATE.waiting;
     }
     armed = options.keep ? options : null;
-    open(options);
+    open(options, options.replay ? START_KIND.midLevel : START_KIND.levelStart);
     return RECORDING_STATE.recording;
   }
 
@@ -402,10 +452,11 @@ export function createRecorder({ game, sink, settings, now, onPageHide, replay =
       dropped: session?.dropped ?? 0,
       error: shown?.error ?? null,
       replay: (session?.stream ?? null) !== null || (armed?.replay ?? false),
+      replayStart: session?.startKind ?? null,
     };
   }
 
-  return Object.freeze({ start, stop, mark, command, frame, flush, status, isRecording: () => session !== null });
+  return Object.freeze({ start, stop, mark, command, frame, flush, status, isRecording: () => session !== null, inLevel: () => game.inLevel() });
 }
 
 export type Recorder = ReturnType<typeof createRecorder>;

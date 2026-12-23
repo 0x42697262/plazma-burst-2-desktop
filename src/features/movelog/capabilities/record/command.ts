@@ -4,6 +4,7 @@ import { oneOf, takeValueOptions } from '#console/kernel/core/args.ts';
 import { settings } from '#console/kernel/state/store.ts';
 import { COMMAND, FILTER_MODE, RECORDING_STATE, SETTING, START_OPTION, WORD_JOIN } from '../../keys.ts';
 import { NAMES_TEXT, SIZE_TEXT } from '../../text.ts';
+import { START_KIND } from '../../constants.ts';
 import { EVERYONE, parseSelectors, showFilter, type Filter } from '../../domain/filter.ts';
 import { mapListOf } from '../../domain/scope.ts';
 import { recorder } from '../../services/page-recorder.ts';
@@ -13,7 +14,7 @@ import { RECORD_TEXT as TEXT } from './text.ts';
 type SettingsStore = { effective(key: string): unknown };
 const store = settings as unknown as SettingsStore;
 
-const START_FLAGS: readonly string[] = Object.freeze([START_OPTION.keep, START_OPTION.replay]);
+const START_FLAGS: readonly string[] = Object.freeze([START_OPTION.keep, START_OPTION.replay, START_OPTION.now]);
 const START_VALUES: Readonly<Record<string, number>> = Object.freeze({ [START_OPTION.only]: 1, [START_OPTION.except]: 1 });
 
 function stateLine(): string {
@@ -31,7 +32,7 @@ function showStatus(args: readonly string[]): void {
     print(TEXT.file(status.file), COLOR.hint);
     print(TEXT.size(SIZE_TEXT.size(status.written), SIZE_TEXT.size(status.made), status.frames), COLOR.hint);
     print(TEXT.players(status.players, String(Math.round(status.recordsPerSecond)), TEXT.roles[status.role ?? 0] ?? NAMES_TEXT.none), COLOR.hint);
-    if (status.replay) print(TEXT.replayOn, COLOR.hint);
+    if (status.replay) print(status.replayStart === START_KIND.midLevel ? TEXT.replayMidLevel : TEXT.replayOn, COLOR.hint);
   } else if (status.file) {
     print(TEXT.lastFile(status.file, SIZE_TEXT.size(status.made)), COLOR.hint);
   }
@@ -54,10 +55,13 @@ function start(args: readonly string[]): void {
   const filter = filterOf(values, options);
   const keep = options.has(START_OPTION.keep);
   const replay = options.has(START_OPTION.replay);
-  const state = recorder.start({ keep, filter, replay });
-  if (state === RECORDING_STATE.waiting) print(TEXT.waiting(showFilter(filter)), COLOR.ok);
+  const now = options.has(START_OPTION.now);
+  if (now && !replay) throw new Error(TEXT.nowNeedsReplay);
+  const inLevel = recorder.inLevel();
+  const state = recorder.start({ keep, filter, replay, now });
+  if (state === RECORDING_STATE.waiting) print(replay ? TEXT.replayWaiting(showFilter(filter), inLevel) : TEXT.waiting(showFilter(filter)), COLOR.ok);
   else print(TEXT.started(keep, showFilter(filter)), COLOR.ok);
-  if (replay) print(TEXT.replayOn, COLOR.hint);
+  if (replay) print(state === RECORDING_STATE.recording ? TEXT.replayMidLevel : TEXT.replayOn, COLOR.hint);
 }
 
 function stop(args: readonly string[]): void {

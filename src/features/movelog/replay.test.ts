@@ -16,7 +16,7 @@ import { installReplayTap, replayTapIn, type TapScope } from './adapters/replay-
 import { createNetworkCapture } from './services/network-capture.ts';
 import { createRecorder, type ReplaySource } from './services/recorder.ts';
 import { movelogReplayPart } from './wrapper.ts';
-import { EVENT_TAG, PREAMBLE_FRAME, ROLE, STOCK_BIT, STREAM_KIND } from './constants.ts';
+import { EVENT_TAG, PREAMBLE_FRAME, ROLE, STOCK_BIT, STREAM_KIND, STREAM_TAG } from './constants.ts';
 import { fakeMlGame, fakeSink } from './game.fixture.ts';
 
 const settle = () => new Promise((resolve) => { setImmediate(resolve); });
@@ -71,7 +71,7 @@ test('the stream codec: clock reads, random runs, app random calls and messages 
     { kind: STREAM_KIND.date, value: 1_767_225_700_000 },
     { kind: STREAM_KIND.performance, value: 1234.6 },
     { kind: STREAM_KIND.performance, value: 1250.105 },
-    { kind: STREAM_KIND.command, text: 'fps 60 high' },
+    { kind: STREAM_KIND.tagged, tag: STREAM_TAG.command, text: 'fps 60 high' },
   ]);
   const micros = new StreamWriter();
   micros.performance(5000.1);
@@ -189,6 +189,9 @@ test('the network capture numbers each connection and notes what it receives, re
   assert.equal(readStream(tap.take(0), freshStreamState()).length, 3);
 });
 
+const NO_FLAGS = Object.freeze({ features: '', capabilities: '', settingOwners: '', binds: '' });
+const plainStock = (stock = 0, settings = '') => ({ stock, settings, ...NO_FLAGS });
+
 function replaySetup(replay: ReplaySource | null) {
   const game = fakeMlGame();
   const sink = fakeSink();
@@ -204,9 +207,9 @@ test('a replay recording holds the seed, the first randoms, the stream from page
   for (let index = 0; index < 22; index++) fake.raw.math.random();
   fake.raw.date.now();
   tap.message(1, 'lobby hello');
-  const stock = { stock: 1 << STOCK_BIT.settings, settings: 'fps=60' };
+  const stock = plainStock(1 << STOCK_BIT.settings, 'fps=60');
   const { sink, recorder, step } = replaySetup({ tap: () => tap, stock: () => stock });
-  assert.equal(recorder.start({ keep: false, filter: { mode: 'all', selectors: [] }, replay: true }), 'recording');
+  assert.equal(recorder.start({ keep: false, filter: { mode: 'all', selectors: [] }, replay: true, now: true }), 'recording');
   assert.equal(recorder.status().replay, true);
   fake.tick();
   fake.raw.date.now();
@@ -223,8 +226,8 @@ test('a replay recording holds the seed, the first randoms, the stream from page
   const [post] = sink.posts;
   assert.ok(post);
   const log = readLog(sink.bytesOf(post.recording));
-  assert.equal(log.version, 2);
-  assert.deepEqual(log.replay, { seed: 424242, firstRandoms: fake.expectedRandoms(20), randomCallsBefore: 0, complete: true, stock: stock.stock, settings: 'fps=60' });
+  assert.equal(log.version, 3);
+  assert.deepEqual(log.replay, { seed: 424242, firstRandoms: fake.expectedRandoms(20), randomCallsBefore: 0, complete: true, stock: stock.stock, settings: 'fps=60', ...NO_FLAGS });
   assert.deepEqual(log.streams.map((stream) => [stream.frame, stream.entries.map((entry) => entry.kind)]), [
     [PREAMBLE_FRAME, [STREAM_KIND.random, STREAM_KIND.date, STREAM_KIND.message]],
     [0, [STREAM_KIND.date, STREAM_KIND.random]],
@@ -242,7 +245,7 @@ test('a replay recording is refused without the tap, a plain recording has no st
   assert.throws(() => replaySetup(null).recorder.start({ keep: false, filter: { mode: 'all', selectors: [] }, replay: true }), /PB2_FEATURES=\+movelog\.replay/);
   const fake = fakeScope();
   const tap = installReplayTap(fake.scope, 3, 200);
-  const plain = replaySetup({ tap: () => tap, stock: () => ({ stock: 0, settings: '' }) });
+  const plain = replaySetup({ tap: () => tap, stock: () => plainStock() });
   plain.recorder.start({ keep: false, filter: { mode: 'all', selectors: [] } });
   plain.step();
   plain.recorder.stop();
@@ -251,8 +254,8 @@ test('a replay recording is refused without the tap, a plain recording has no st
   assert.equal(plainLog.replay, null);
   assert.equal(plainLog.streams.length, 0);
   plainLog.events.forEach((event) => assert.notEqual(event.tag, EVENT_TAG.command));
-  const cut = replaySetup({ tap: () => tap, stock: () => ({ stock: 0, settings: '' }) });
-  cut.recorder.start({ keep: false, filter: { mode: 'all', selectors: [] }, replay: true });
+  const cut = replaySetup({ tap: () => tap, stock: () => plainStock() });
+  cut.recorder.start({ keep: false, filter: { mode: 'all', selectors: [] }, replay: true, now: true });
   for (let index = 0; index < 300; index++) {
     fake.tick();
     fake.raw.date.now();
@@ -272,14 +275,14 @@ test('a version 1 file still reads, and the reader takes REPLAY and STREAM chunk
   assert.equal(readLog(versionOne).version, 1);
   const writer = new StreamWriter();
   writer.date(5);
-  const log = readLog(joinBytes([fileStart(), headerChunk(header), replayChunk({ seed: 9, firstRandoms: [0.5], randomCallsBefore: 3, complete: false, stock: 0, settings: '' }), streamChunk({ frame: 4, flags: 1, bytes: writer.take(0) })]));
+  const log = readLog(joinBytes([fileStart(), headerChunk(header), replayChunk({ seed: 9, firstRandoms: [0.5], randomCallsBefore: 3, complete: false, stock: 0, settings: '', ...NO_FLAGS }), streamChunk({ frame: 4, flags: 1, bytes: writer.take(0) })]));
   assert.equal(log.replay?.randomCallsBefore, 3);
   assert.deepEqual(log.streams, [{ frame: 4, flags: 1, entries: [{ kind: STREAM_KIND.date, value: 5 }] }]);
 });
 
 test('stock state: flags for hooks, mods, settings and the task guard, and the settings as key=value', () => {
-  assert.deepEqual(stockOf({ hooks: false, mods: false, taskGuard: false, settings: {} }), { stock: 0, settings: '' });
-  assert.deepEqual(stockOf({ hooks: true, mods: true, taskGuard: true, settings: { fps: 60, fly: 'on' } }), { stock: 0b1111, settings: 'fly=on; fps=60' });
+  assert.deepEqual(stockOf({ hooks: false, mods: false, taskGuard: false, settings: {} }), plainStock());
+  assert.deepEqual(stockOf({ hooks: true, mods: true, taskGuard: true, settings: { fps: 60, fly: 'on' } }), plainStock(0b1111, 'fly=on; fps=60'));
 });
 
 test('the seed goes into js-flags next to the flags already there, chosen per run, and the tap script carries it', () => {

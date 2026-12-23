@@ -1,4 +1,6 @@
-import { GROWTH_FACTOR, I16_MAX, I16_MIN, I8_MAX, I8_MIN, STRING_BYTES_MAX, U16_MAX, U32_MAX, U8_MAX, VARINT_BASE, WRITER_START_BYTES } from '../constants.ts';
+import {
+  EXACT_WHOLE_MAX, GROWTH_FACTOR, I16_MAX, I16_MIN, I8_MAX, I8_MIN, NUMBER_FORM, NUMBER_FORM_SINGLE_STEP, NUMBER_FORM_STEP, STRING_BYTES_MAX, U16_MAX, U32_MAX, U8_MAX, VARINT_BASE, WRITER_START_BYTES, ZIGZAG_FACTOR,
+} from '../constants.ts';
 import { DOMAIN_TEXT } from '../text.ts';
 
 const encoder = new TextEncoder();
@@ -12,6 +14,27 @@ export const clampI8 = (value: number): number => clamp(value, I8_MIN, I8_MAX);
 export const clampI16 = (value: number): number => clamp(value, I16_MIN, I16_MAX);
 
 export const utf8Of = (text: string): Uint8Array => encoder.encode(text).subarray(0, STRING_BYTES_MAX);
+
+export const zigzag = (value: number): number => (value >= 0 ? value * ZIGZAG_FACTOR : -value * ZIGZAG_FACTOR - 1);
+export const unzigzag = (value: number): number => (value % ZIGZAG_FACTOR === 0 ? value / ZIGZAG_FACTOR : -(value + 1) / ZIGZAG_FACTOR);
+
+const singleView = new DataView(new ArrayBuffer(Float32Array.BYTES_PER_ELEMENT));
+const isSingle = (value: number): boolean => Object.is(Math.fround(value), value);
+
+function singleBits(value: number): number {
+  singleView.setFloat32(0, value);
+  return singleView.getUint32(0);
+}
+
+function singleOf(bits: number): number {
+  singleView.setUint32(0, bits);
+  return singleView.getFloat32(0);
+}
+
+function isWholeChange(value: number, base: number): boolean {
+  const change = value - base;
+  return Number.isSafeInteger(change) && Math.abs(change) <= EXACT_WHOLE_MAX && base + change === value && !Object.is(value, -0);
+}
 
 export function joinBytes(parts: readonly Uint8Array[]): Uint8Array {
   const joined = new Uint8Array(parts.reduce((total, part) => total + part.length, 0));
@@ -49,6 +72,23 @@ export class ByteWriter {
   u32(value: number): this { const at = this.#room(Uint32Array.BYTES_PER_ELEMENT); this.#view.setUint32(at, value, true); return this; }
   i32(value: number): this { const at = this.#room(Int32Array.BYTES_PER_ELEMENT); this.#view.setInt32(at, value, true); return this; }
   f64(value: number): this { const at = this.#room(Float64Array.BYTES_PER_ELEMENT); this.#view.setFloat64(at, value, true); return this; }
+  f32(value: number): this { const at = this.#room(Float32Array.BYTES_PER_ELEMENT); this.#view.setFloat32(at, value, true); return this; }
+
+  exact(value: number, base = 0): this {
+    if (isWholeChange(value, base)) return this.varint(zigzag(value - base) * NUMBER_FORM_STEP + NUMBER_FORM.whole);
+    if (isSingle(value) && isSingle(base)) return this.varint(zigzag(singleBits(value) - singleBits(base)) * NUMBER_FORM_SINGLE_STEP + NUMBER_FORM.single);
+    return this.varint(NUMBER_FORM.double).f64(value);
+  }
+
+  text(value: string): this {
+    const bytes = encoder.encode(value);
+    return this.varint(bytes.length).bytes(bytes);
+  }
+
+  longString(value: string): this {
+    const bytes = encoder.encode(value);
+    return this.u32(bytes.length).bytes(bytes);
+  }
 
   bytes(value: Uint8Array): this {
     const at = this.#room(value.length);
@@ -71,6 +111,8 @@ export class ByteWriter {
   }
 
   setU32At(offset: number, value: number): void { this.#view.setUint32(offset, value, true); }
+  u8At(offset: number): number { return this.#view.getUint8(offset); }
+  setU8At(offset: number, value: number): void { this.#view.setUint8(offset, value); }
 
   slice(from: number, to: number = this.#length): Uint8Array { return this.#buffer.slice(from, Math.min(to, this.#length)); }
 
@@ -110,6 +152,18 @@ export class ByteReader {
   u32(): number { return this.#view.getUint32(this.#take(Uint32Array.BYTES_PER_ELEMENT), true); }
   i32(): number { return this.#view.getInt32(this.#take(Int32Array.BYTES_PER_ELEMENT), true); }
   f64(): number { return this.#view.getFloat64(this.#take(Float64Array.BYTES_PER_ELEMENT), true); }
+  f32(): number { return this.#view.getFloat32(this.#take(Float32Array.BYTES_PER_ELEMENT), true); }
+
+  exact(base = 0): number {
+    const head = this.varint();
+    if (head % NUMBER_FORM_STEP === NUMBER_FORM.whole) return base + unzigzag(head / NUMBER_FORM_STEP);
+    if (head % NUMBER_FORM_SINGLE_STEP === NUMBER_FORM.single) return singleOf(singleBits(base) + unzigzag((head - NUMBER_FORM.single) / NUMBER_FORM_SINGLE_STEP));
+    if (head === NUMBER_FORM.double) return this.f64();
+    throw new RangeError(DOMAIN_TEXT.unknownNumberForm(head));
+  }
+
+  text(): string { return decoder.decode(this.bytes(this.varint())); }
+  longString(): string { return decoder.decode(this.bytes(this.u32())); }
 
   bytes(count: number): Uint8Array {
     const at = this.#take(count);
