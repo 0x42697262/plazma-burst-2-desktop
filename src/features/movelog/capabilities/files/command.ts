@@ -56,6 +56,9 @@ function printReplay(replay: ReplaySummary): void {
   print(TEXT.replayStream(stream.dateReads, stream.performanceReads, stream.gameRandomCalls, stream.toolRandomCalls, stream.messages, SIZE_TEXT.size(stream.messageBytes), stream.restarts));
   const inputs = Object.entries(stream.inputs ?? {}).map(([tag, count]) => TEXT.inputCount(NAMES_TEXT.inputs[Number(tag)] ?? NAMES_TEXT.unknown(Number(tag)), count));
   if (inputs.length) print(TEXT.replayInputs(inputs.join(NAMES_TEXT.listJoiner)));
+  const tasks = Object.entries(stream.tasks ?? {}).map(([tag, count]) => TEXT.inputCount(NAMES_TEXT.tasks[Number(tag)] ?? NAMES_TEXT.unknown(Number(tag)), count));
+  if (tasks.length) print(TEXT.replayTasks(tasks.join(NAMES_TEXT.listJoiner), SIZE_TEXT.size(stream.resourceBytes ?? 0)));
+  if (replay.page) print(TEXT.page(replay.page.path, replay.page.storage.map((stored) => TEXT.stored(stored.name, SIZE_TEXT.size(stored.bytes))).join(NAMES_TEXT.listJoiner)));
   if (replay.start) printStart(replay.start);
   if (replay.features || replay.capabilities) print(TEXT.flagsOn(replay.features.split(ID_LIST_JOIN).length, replay.capabilities.split(ID_LIST_JOIN).length));
   if (replay.binds) print(TEXT.binds(replay.binds), COLOR.warn);

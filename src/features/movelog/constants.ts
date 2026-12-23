@@ -1,10 +1,11 @@
-export const FORMAT_VERSION = 3;
+export const FORMAT_VERSION = 4;
 export const INPUT_VERSION = 3;
+export const TASK_VERSION = 4;
 export const MAGIC_BYTES = 5;
 export const FILE_START_BYTES = MAGIC_BYTES + 1;
 export const CHUNK_HEAD_BYTES = 5;
 
-export const CHUNK = Object.freeze({ header: 1, string: 2, player: 3, frame: 4, event: 5, replay: 6, stream: 7, start: 8 });
+export const CHUNK = Object.freeze({ header: 1, string: 2, player: 3, frame: 4, event: 5, replay: 6, stream: 7, start: 8, page: 9 });
 
 export const FIELD_BIT = Object.freeze({ position: 0, delta: 1, velocity: 2, aim: 3, keys: 4, state: 5, hp: 6, gun: 7, control: 8, crouch: 9 });
 export const FIELD_BITS: readonly number[] = Object.freeze(Object.values(FIELD_BIT));
@@ -64,7 +65,24 @@ export const DOUBLE_EXPONENT_BIAS = 1023;
 export const STREAM_TAG = Object.freeze({
   command: 0, keyDown: 1, keyUp: 2, pointerMove: 3, mouseDown: 4, mouseUp: 5, click: 6, contextMenu: 7, wheel: 8, focus: 9, blur: 10,
   visibility: 11, pointerLock: 12, view: 13, gamePointer: 14, mouseOver: 15, mouseOut: 16, input: 17,
+  animationFrame: 18, timeout: 19, interval: 20, continuation: 21, script: 22, resource: 23, event: 24,
 });
+export const APP_FLAG_FACTOR = 2;
+export const SIZE_OFFSET = 1;
+export const RESOURCE = Object.freeze({
+  fetchResponse: 1, fetchBody: 2, fetchFailed: 3, imageLoad: 4, imageError: 5, media: 6, xhrLoad: 7, xhrFailed: 8, audioDecoded: 9, audioFailed: 10,
+});
+export const TASK_FLAG_BIT = Object.freeze({ app: 0, query: 1 });
+export const EVENT_TARGET_KIND = Object.freeze({
+  window: 0, document: 1, element: 2, image: 3, media: 4, xhr: 5, webSocket: 6, dataChannel: 7, peerConnection: 8, storageRequest: 9, storageTransaction: 10,
+  storageDatabase: 11, fileReader: 12, messagePort: 13, worker: 14, audio: 15, other: 16,
+});
+export const STORED_RESULT = Object.freeze({ none: 0, blob: 1, bytes: 2, text: 3, other: 4 });
+export const OBSERVED_BIT = Object.freeze({
+  animationFrames: 0, timeouts: 1, intervals: 2, listeners: 3, handlers: 4, fetch: 5, bodies: 6, audioDecoding: 7, scripts: 8, appCallers: 9, storage: 10,
+});
+export const APP_STACK_FRAMES = 12;
+export const XHR_DONE = 4;
 export type StreamTag = typeof STREAM_TAG[keyof typeof STREAM_TAG];
 export const INPUT_FLAG_BIT = Object.freeze({ shift: 0, ctrl: 1, alt: 2, meta: 3, synthetic: 4, appTook: 5, redacted: 6 });
 export const TARGET = Object.freeze({ window: 0, document: 1, body: 2, canvas: 3, textField: 4, element: 5, app: 6, none: 7 });
@@ -78,7 +96,7 @@ export const NUMBER_FORM_SINGLE_STEP = 4;
 export const EXACT_WHOLE_MAX = 2 ** 50;
 export const START_KIND = Object.freeze({ levelStart: 0, midLevel: 1 });
 export const DIFFICULTY = Object.freeze({ unknown: 0, easy: 1, normal: 2, hard: 3, impossible: 4 });
-export const STORAGE_FLAG_BIT = Object.freeze({ redacted: 0, notStored: 1 });
+export const STORAGE_FLAG_BIT = Object.freeze({ redacted: 0, notStored: 1, cookie: 2 });
 export const SHA256_BYTES = 32;
 export const VIEW_NUMBERS = 7;
 export const HASH_SHOWN_CHARACTERS = 16;

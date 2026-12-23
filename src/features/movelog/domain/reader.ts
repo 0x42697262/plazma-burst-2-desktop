@@ -4,7 +4,7 @@ import {
 import { MAGIC, NUMBER_KIND, type NumberKind } from '../keys.ts';
 import { DOMAIN_TEXT } from '../text.ts';
 import { ByteReader } from './bytes.ts';
-import { CHANGE_LAYOUT, DELTA_KIND, EMPTY_SAMPLE, SAMPLE_LAYOUT, hasBit, type EventEntry, type Header, type PlayerEntry, type ReplayHeader, type Sample, type StartState, type StoredText } from './format.ts';
+import { CHANGE_LAYOUT, DELTA_KIND, EMPTY_SAMPLE, SAMPLE_LAYOUT, hasBit, type EventEntry, type Header, type PageState, type PlayerEntry, type ReplayHeader, type Sample, type StartState, type StoredText } from './format.ts';
 import { freshStreamState, readStream, type StreamEntry, type StreamState } from './stream.ts';
 
 export type DecodedRecord = Readonly<{ slot: number; mask: number; sample: Sample }>;
@@ -15,6 +15,7 @@ export type ParsedLog = Readonly<{
   version: number;
   header: Header | null;
   replay: ReplayHeader | null;
+  page: PageState | null;
   start: StartState | null;
   streams: readonly DecodedStream[];
   strings: readonly string[];
@@ -65,6 +66,8 @@ function readReplay(reader: ByteReader): ReplayHeader {
 
 const readStored = (reader: ByteReader): StoredText => ({ name: reader.string(), flags: reader.u8(), bytes: reader.u32(), text: reader.longString() });
 
+const readStorage = (reader: ByteReader): StoredText[] => Array.from({ length: reader.u16() }, () => readStored(reader));
+
 function readStart(reader: ByteReader): StartState {
   const counts = {
     kind: reader.u8(), pageFrame: reader.u32(), randomCalls: reader.f64(), dateReads: reader.f64(), performanceReads: reader.f64(), streamBytes: reader.f64(),
@@ -75,9 +78,12 @@ function readStart(reader: ByteReader): StartState {
     canvasLeft: reader.f64(), canvasTop: reader.f64(), canvasScale: reader.f64(),
   };
   const pointer = { pointerLock: reader.u8(), gamePointerX: reader.f64(), gamePointerY: reader.f64() };
-  const storage = Array.from({ length: reader.u16() }, () => readStored(reader));
-  return { ...counts, view, ...pointer, storage };
+  return { ...counts, view, ...pointer, storage: readStorage(reader) };
 }
+
+const readPage = (reader: ByteReader): PageState => ({
+  timeOrigin: reader.f64(), dateNow: reader.f64(), performanceNow: reader.f64(), path: reader.string(), observed: reader.u32(), storage: readStorage(reader),
+});
 
 function readStreamChunk(reader: ByteReader, state: StreamState): DecodedStream {
   const frame = reader.u32();
@@ -118,6 +124,7 @@ export function readLog(bytes: Uint8Array): ParsedLog {
   let header: Header | null = null;
   let replay: ReplayHeader | null = null;
   let start: StartState | null = null;
+  let page: PageState | null = null;
   const streams: DecodedStream[] = [];
   const streamState = freshStreamState();
   const strings: string[] = [];
@@ -149,6 +156,7 @@ export function readLog(bytes: Uint8Array): ParsedLog {
       else if (type === CHUNK.event) events.push(readEvent(reader));
       else if (type === CHUNK.replay) replay = readReplay(reader);
       else if (type === CHUNK.start) start = readStart(reader);
+      else if (type === CHUNK.page) page = readPage(reader);
       else if (type === CHUNK.stream) streams.push(readStreamChunk(reader, streamState));
       else if (type === CHUNK.frame) {
         const frame = reader.u32();
@@ -168,5 +176,5 @@ export function readLog(bytes: Uint8Array): ParsedLog {
     }
     offset = end;
   }
-  return { version, header, replay, start, streams, strings, players, frames, events, truncated, bytes: bytes.length };
+  return { version, header, replay, page, start, streams, strings, players, frames, events, truncated, bytes: bytes.length };
 }

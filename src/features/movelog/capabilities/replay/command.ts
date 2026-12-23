@@ -5,7 +5,8 @@ import { onCommandRun } from '#console/kernel/dispatch.ts';
 import { gameNetwork } from '#console/kernel/game/network.ts';
 import { isUi } from '#console/kernel/ui/theme.ts';
 import { COMMAND } from '../../keys.ts';
-import { SIZE_TEXT } from '../../text.ts';
+import { NAMES_TEXT, SIZE_TEXT } from '../../text.ts';
+import { hasBit } from '../../domain/format.ts';
 import { pageReplayTap, recorder } from '../../services/page-recorder.ts';
 import { createNetworkCapture } from '../../services/network-capture.ts';
 import { REPLAY_COMMAND } from './keys.ts';
@@ -40,6 +41,8 @@ function showReplay(args: readonly string[]): void {
   print(TEXT.stream(SIZE_TEXT.size(tap.length()), tap.epoch() === 0, tap.epoch()), COLOR.hint);
   print(TEXT.network(capture?.isCapturing() ?? false), COLOR.hint);
   print(TEXT.inputs(tap.inputs() !== null, tap.inputs()?.isWatching() ?? false), COLOR.hint);
+  const page = tap.pageState();
+  print(TEXT.tasks(NAMES_TEXT.observed.filter((_, bit) => hasBit(page?.observed ?? 0, bit)).join(NAMES_TEXT.listJoiner)), COLOR.hint);
 }
 
 export const replayCommands = Object.freeze([

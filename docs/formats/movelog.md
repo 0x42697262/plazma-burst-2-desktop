@@ -1,10 +1,11 @@
-# The movement log, format v3
+# The movement log, format v4
 
 The file the `movelog` feature writes ([movelog](../features/movelog.md)): every recorded player's movement
 and inputs, once per game frame. A replay recording (`movelog start --replay`) also holds what a replay
 needs to run the unmodified game again with the same inputs: the random seed, every clock read, every
-received network message, every input event the page got and every console command, in order, and the
-state at its start (the game save, difficulty, settings, which features were on). This page is the source
+received network message, every input event the page got and every console command, in order, with a marker
+for the task each of them belongs to (version 4), the page's storage at page load (version 4) and the state at
+its start (the game save, difficulty, settings, which features were on). This page is the source
 of truth for the format; the writer and the reader in `src/features/movelog/domain/` follow it.
 
 Binary, not compressed, little-endian throughout. File name:
@@ -47,7 +48,7 @@ one or two bytes a coordinate.
 | Bytes | Value |
 |---|---|
 | 5 | magic, ASCII `PB2ML` (Plazma Burst 2 movement log) |
-| 1 | format version, u8 = 3 |
+| 1 | format version, u8 = 4 |
 | … | chunks, to the end of the file |
 
 ## Chunks
@@ -68,6 +69,7 @@ one or two bytes a coordinate.
 | 6 | REPLAY | replay recordings only: once, right after HEADER |
 | 7 | STREAM | replay recordings only: the stream from page load (frame 0xFFFFFFFF), then one per frame that has entries |
 | 8 | START | replay recordings only (version 3): once, after the stream from page load and before the first FRAME |
+| 9 | PAGE | replay recordings only (version 4): once, right after REPLAY: the state at page load |
 
 A reader:
 - skips a chunk whose type it does not know, by its length;
@@ -226,8 +228,9 @@ An event comes after the FRAME chunk of its frame. A file without an end event w
 ## Replay recordings
 
 Version 2 adds the chunks below; version 3 adds input entries to the stream, the START chunk and four
-fields at the end of REPLAY, and stores repeated `performance.now` values more compactly. A version 3
-reader reads version 1 and 2 files: a version 2 REPLAY chunk ends after `settings`. A recording made without `--replay` has neither, and is a version 1
+fields at the end of REPLAY, and stores repeated `performance.now` values more compactly; version 4 adds task
+markers to the stream (tags 18 to 24) and the PAGE chunk. A version 4 reader reads versions 1 to 3: a version 2
+REPLAY chunk ends after `settings`, and a version 3 file has no PAGE chunk and no task markers. A recording made without `--replay` has neither, and is a version 1
 file in all but its version byte. A version 2 reader reads version 1 files.
 
 ### REPLAY (type 6)
@@ -298,8 +301,9 @@ such part is stored byte for byte.
 #### Tagged entries
 
 Kind 7. Tag 0 is a console command, as in version 2: a text, the line masked as the console echoes it.
-Every other tag is an input event (version 3), noted the moment the page got it, before the game's own
-listeners. Except the game pointer, each starts with two bytes:
+Tags 1 to 17 are input events (version 3), noted the moment the page got it, before the game's own
+listeners. Tags 18 to 24 are task markers (version 4), see [Task markers](#task-markers). Except the game
+pointer, each input event starts with two bytes:
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -350,6 +354,75 @@ Reads the app's own code makes while it runs its frame hooks, ticks, input handl
 commands are left out, because the game never sees them; its random calls are kept as kind 4,
 because they move the random sequence on.
 
+#### Task markers
+
+Version 4. A marker says which task the page runs; every entry after it, up to the next marker, belongs to
+that task. The tap script notes them at the page's scheduling points, before any game script runs: it
+replaces `requestAnimationFrame`, `setTimeout`, `setInterval`, `fetch`, the `Response` body readers
+(`arrayBuffer`, `text`, `json`, `blob`, `bytes`, `formData`), `decodeAudioData`,
+`EventTarget.prototype.addEventListener` and `removeEventListener`, and the `on…` handler properties of the
+window, `Document`, `HTMLElement`, `HTMLBodyElement`, `HTMLMediaElement`, `XMLHttpRequest`, `WebSocket`,
+`RTCDataChannel`, `RTCPeerConnection`, the IndexedDB requests, transactions and databases, `FileReader`,
+`MessagePort`, `Worker` and the audio context and sources. Each replacement calls the original with the same
+arguments and returns its value: the game gets the same ids, the same promises and the same `this`. A
+callback the game hands over is called through a wrapper that writes the marker, calls it and returns what
+it returns; an `on…` property and `removeEventListener` give the game back the function it set.
+
+When a marker is written:
+
+- **A callback starts** (an animation frame, a timer, an event listener or `on…` handler) while no other
+  observed callback runs. A callback called from inside another one (an event the game dispatches itself, a
+  `focus()` that fires `focus`) is part of the running task and gets no marker.
+- **The listeners of one event** are one task: the marker is written for the first listener of that event
+  object; the next listeners add none, unless a continuation came in between.
+- **An input event** (tags 1 to 17) noted while no observed callback runs starts its own task: it is the
+  marker, and the game's listeners for that event add none. Noted while a callback runs, it is part of that
+  task (it fired from inside it).
+- **An asset arrives** (`fetch` answered, a body read, a sound decoded): a resource marker is written as the
+  promise settles, before the game's own `await` or `then` continues. The tap adds its reaction to the
+  promise the browser returned before handing that promise to the game, so its reaction runs right before
+  the game's and the game's continuation is not delayed.
+- **An entry comes when no observed callback runs:** a script marker when the page is evaluating a script
+  element (`document.currentScript`) other than the last one marked; a continuation marker when an observed
+  callback ended since the last marker.
+- **The app's own callbacks** (registered by the app's code: the first frame of the caller's stack that is
+  not the tap script is under `/__dev/`, or is code typed in DevTools) get their marker only when an entry
+  follows in their task, with the app bit set. A console tick that only reads in tool time writes nothing.
+
+| Tag | Marker | Then |
+|---|---|---|
+| 18 | animation frame callback | varint: zigzag(id − the last animation frame id) × 2 + app, where id is the handle `requestAnimationFrame` returned |
+| 19 | `setTimeout` callback | varint: zigzag(id − the last timer id) × 2 + app, where id is the handle `setTimeout` returned; varint delay: the timeout as the browser takes it (whole ms, at least 0) |
+| 20 | `setInterval` tick | as 19, for the handle `setInterval` returned |
+| 21 | continuation: entries after an observed callback returned, with no new marker: its promise continuations and microtasks, or a task the tap does not observe | none |
+| 22 | script: the page evaluates a script element | varint: its index in `document.scripts` + 1 (0 not found); text: its `src` as a path (see below), empty for an inline script |
+| 23 | resource: an asset arrived | see below |
+| 24 | event: another event delivered to a listener or `on…` handler | u8 target kind (below), u8 flags (bit 0 app), text: the event's `type` (an `on…` handler called with no event object, as `window.onerror`, gives the property's name without `on`); for an IndexedDB request's `success`: u8 result kind (0 none, 1 blob, 2 bytes, 3 text, 4 other), varint size + 1 (0 unknown) |
+
+The last animation frame id and the last timer id start at 0 at the start of the file and at a chunk with the
+restart flag.
+
+Resource marker:
+
+| Field | Type | Meaning |
+|---|---|---|
+| what | u8 | 1 `fetch` answered (headers), 2 a body read finished, 3 a fetch or body read failed, 4 an image loaded, 5 an image failed, 6 a sound or video element event, 7 an `XMLHttpRequest` `load`, 8 an `XMLHttpRequest` `error`, `timeout` or `abort`, 9 `decodeAudioData` finished, 10 it failed |
+| flags | u8 | bit 0 app: the app's code asked for it; bit 1 the URL had a query string, which is not stored |
+| path | text | the URL without its query and fragment: relative to the page's folder when under it (`flash_export/guns.png`), else origin and path; a `data:` URL keeps only `data:` and its media type |
+| size | varint | bytes + 1, 0 unknown: for 1 the `Content-Length` header; for 2 the body's bytes (UTF-8 bytes for text); for 7 the response's; for 9 and 10 the encoded sound's |
+| arrival | f64 | `performance.now()` when it arrived, read with the original function: not a game read, not in the counts |
+| detail | text | for 2 and 3 the body reader's name (`text`, `arrayBuffer` …); for 6 the event type (`loadeddata`, `canplaythrough`, `error` …); for 8 the event type |
+| width, height | 2 × varint | for 4 only: `naturalWidth`, `naturalHeight` |
+
+Event target kinds: 0 window, 1 document, 2 element, 3 image, 4 sound or video element, 5 `XMLHttpRequest`,
+6 `WebSocket`, 7 `RTCDataChannel`, 8 `RTCPeerConnection`, 9 IndexedDB request, 10 IndexedDB transaction,
+11 IndexedDB database, 12 `FileReader`, 13 `MessagePort`, 14 `Worker`, 15 audio context or node, 16 other.
+
+Not observed, so their entries fall under a continuation or the last marker: promises the tap did not hand
+out, `queueMicrotask`, a string passed to `setTimeout`, handlers written as HTML attributes, and the app's
+module scripts (`document.currentScript` is null for them). A promise continuation whose promise the tap did
+not hand out follows a continuation marker or the last resource marker.
+
 ### Stock
 
 | Bit | Meaning |
@@ -385,7 +458,7 @@ the stream from page load, before frame 0.
 | pointer lock | u8 | the target kind of `document.pointerLockElement`, 7 when none |
 | game pointer | 2 × f64 | the game's `mouseX`, `mouseY` |
 | storage count | u16 | |
-| storage | … | per item: name string, flags u8 (bit 0 secrets hidden, bit 1 not kept), byte length u32 of the stored text, long string text |
+| storage | … | per item: name string, flags u8 (bit 0 secrets hidden, bit 1 not kept, bit 2 a cookie: version 4, PAGE only), byte length u32 of the stored text, long string text |
 
 Storage: the game reads its save from `localStorage` `plazma_burst2` (`SharedObject.getLocal`,
 `frame1.js:457`, `flash.js:4047-4060`). It is kept in full, with the value of `first_login_proof` replaced
@@ -393,6 +466,24 @@ by `‹redacted›` (bit 0) when it has one. Every other `localStorage` key is l
 bit 1 and no text: the app's own settings, and in the Sad Burst clients keys that may hold a saved login.
 Not stored: the sprite sheet cache in IndexedDB (`localforage`, `spritesheets.js:2320`), which only holds
 pictures, and the `login` and `password` cookies (`flash.js:12-13`).
+
+### PAGE (type 9)
+
+The state at page load, so a replay from page load starts from the same storage. Version 4; written right after
+REPLAY. The tap script takes it when it starts, before any game script.
+
+| Field | Type | Meaning |
+|---|---|---|
+| time origin | f64 | `performance.timeOrigin` |
+| Date.now | f64 | `Date.now()` when the tap started, read with the original: not in the stream |
+| performance.now | f64 | `performance.now()` at the same time |
+| path | string | `location.pathname` of the page (no query): the anti-tamper scan and the client's behavior depend on it |
+| observed | u32 | which scheduling points the tap wraps: bit 0 animation frames, 1 timeouts, 2 intervals, 3 event listeners, 4 `on…` handlers, 5 `fetch`, 6 response bodies, 7 audio decoding, 8 scripts, 9 app callers told apart by the stack |
+| storage count | u16 | |
+| storage | … | as in START: `localStorage` `plazma_burst2` (the save the game reads at `frame1.js:457`) in full with `first_login_proof` hidden; `debug` (read by `libs/simplepeer.min.js`) in full; every other `localStorage` key by name and size (bit 1); every cookie the page can read by name and size (bits 1 and 2), as the game's `login` and `password` cookies (`flash.js:12-13`) are secrets |
+
+Not stored: the sprite sheet cache in IndexedDB (pictures, `spritesheets.js:2320`); whether each read found
+something is in the event markers of its requests (result kind and size).
 
 ## Filter
 
@@ -445,6 +536,24 @@ raw f64 in version 2; read again with the same value about half the time, and ot
 float noise, they take about 2.7 bytes each in version 3 (`Date.now` reads, about 3600 a second here,
 are already a byte or less each). A pointer move costs 10 bytes. The stream from page load was about
 46 KB.
+
+Version 4 against version 3, measured the same way on one scripted run each (the same driver, 43.2 s in the
+level, about 30 frames a second, the mouse moving about 31 times a second, a click every 2 s, a key every
+1.5 s, the recording armed in the menu before the level):
+
+| | Version 3 | Version 4 |
+|---|---|---|
+| a minute in the level, without the stream from page load | 168 KB | 201 KB |
+| of it, the stream | 108 KB | 141 KB (of which task markers 28.5 KB) |
+| of it, the frames | 60 KB | 60 KB |
+| the stream from page load | 45 KB | 120 KB (of which task markers 74 KB) |
+| once per file: REPLAY, PAGE and START | 2.3 KB and 7.1 KB | 2.3 KB, 6.7 KB and 7.1 KB |
+
+In the level the markers are almost all animation frames: the game's two `requestAnimationFrame` loops
+(`main.js:176-186`, `:1276-1292`) each run once per display frame, about 230 markers a second on this machine,
+2 bytes each; the rest were 97 audio `ended` events, 4 timeouts and one fetch. Markers also split runs of equal clock reads, which costs about 5 KB a
+minute more. Before the level, most of the markers' 74 KB are the about 1300 asset arrivals (each path, its
+size and an 8-byte arrival time); the rest are about 1100 animation frames and 410 timeouts.
 
 At 60 FPS a frame costs 18 bytes (chunk head and FRAME fields), about 1.1 KB a second. A moving
 player adds about 10 to 20 bytes a frame (position change, velocity, often aim); a keyframe is

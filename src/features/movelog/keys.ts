@@ -1,4 +1,4 @@
-import { STREAM_TAG } from './constants.ts';
+import { EVENT_TARGET_KIND, STREAM_TAG } from './constants.ts';
 
 export const MAGIC = 'PB2ML';
 export const HEX_PAD = '0';
@@ -88,3 +88,40 @@ export const GAME_SETTING_NAMES = Object.freeze(['fpsChoice', 'lowPhysics', 'zoo
 export const BIND_MODE = Object.freeze({ hold: 'hold', pass: 'pass', toggle: 'toggle' });
 export const BIND_MODE_JOIN = ':';
 export const bindKeyOf = (key: string, mode: string): string => (mode ? key + BIND_MODE_JOIN + mode : key);
+export const COOKIE_SEPARATOR = '; ';
+export const COOKIE_PAIR = '=';
+export const PATH_SEPARATOR = '/';
+export const DEVTOOLS_FRAME = '<anonymous>:';
+export const STACK_LOCATION = /:\d+:\d+\)?\s*$/;
+export const KEPT_STORAGE_KEYS: readonly string[] = Object.freeze(['debug']);
+export const SCHEDULER = Object.freeze({ animationFrame: 'requestAnimationFrame', timeout: 'setTimeout', interval: 'setInterval', fetch: 'fetch' } as const);
+export const EVENT_TARGET_CLASS = 'EventTarget';
+export const LISTENER_METHOD = Object.freeze({ add: 'addEventListener', remove: 'removeEventListener' } as const);
+export const HANDLER_PREFIX = 'on';
+export const HANDLER_OWNER_CLASSES: readonly string[] = Object.freeze([
+  'Document', 'HTMLElement', 'HTMLBodyElement', 'HTMLMediaElement', 'XMLHttpRequestEventTarget', 'XMLHttpRequest', 'WebSocket', 'RTCDataChannel', 'RTCPeerConnection',
+  'IDBRequest', 'IDBOpenDBRequest', 'IDBTransaction', 'IDBDatabase', 'FileReader', 'MessagePort', 'Worker', 'BaseAudioContext', 'AudioScheduledSourceNode',
+]);
+export const RESPONSE_CLASS = 'Response';
+export const BODY_METHODS: readonly string[] = Object.freeze(['arrayBuffer', 'text', 'json', 'blob', 'bytes', 'formData']);
+export const ARRAY_BUFFER_METHOD = 'arrayBuffer';
+export const AUDIO_CONTEXT_CLASSES: readonly string[] = Object.freeze(['BaseAudioContext', 'AudioContext']);
+export const DECODE_AUDIO_METHOD = 'decodeAudioData';
+export const CONTENT_LENGTH_HEADER = 'content-length';
+export const DOCUMENT_CLASS = 'Document';
+export const CURRENT_SCRIPT_PROPERTY = 'currentScript';
+export const SRC_ATTRIBUTE = 'src';
+export const FUNCTION_SHAPE: readonly string[] = Object.freeze(['name', 'length']);
+export const EVENT_TYPE = Object.freeze({ load: 'load', error: 'error', success: 'success' } as const);
+export const XHR_FAILURE_EVENTS: readonly string[] = Object.freeze(['error', 'timeout', 'abort']);
+export const MEDIA_LOAD_EVENTS: readonly string[] = Object.freeze(['loadedmetadata', 'loadeddata', 'canplay', 'canplaythrough', 'error']);
+export const EVENT_TARGET_CLASSES: readonly (readonly [string, number])[] = Object.freeze([
+  ['HTMLImageElement', EVENT_TARGET_KIND.image], ['HTMLMediaElement', EVENT_TARGET_KIND.media], ['XMLHttpRequest', EVENT_TARGET_KIND.xhr],
+  ['WebSocket', EVENT_TARGET_KIND.webSocket], ['RTCDataChannel', EVENT_TARGET_KIND.dataChannel], ['RTCPeerConnection', EVENT_TARGET_KIND.peerConnection],
+  ['IDBRequest', EVENT_TARGET_KIND.storageRequest], ['IDBTransaction', EVENT_TARGET_KIND.storageTransaction], ['IDBDatabase', EVENT_TARGET_KIND.storageDatabase],
+  ['FileReader', EVENT_TARGET_KIND.fileReader], ['MessagePort', EVENT_TARGET_KIND.messagePort], ['Worker', EVENT_TARGET_KIND.worker],
+  ['BaseAudioContext', EVENT_TARGET_KIND.audio], ['AudioNode', EVENT_TARGET_KIND.audio], ['Element', EVENT_TARGET_KIND.element],
+] as const);
+export const PROMISE_THEN = 'then';
+export const DATA_URL_PROTOCOL = 'data:';
+export const DATA_URL_TYPE_END = /^([^;,]*)/;

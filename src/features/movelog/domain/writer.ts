@@ -1,7 +1,7 @@
 import { CHUNK, CHUNK_HEAD_BYTES, FIELD_BIT, FIRST_RANDOMS, SHA256_BYTES, FORMAT_VERSION, LABEL_EVENT_TAGS, LOGIN_HASH_BYTES, RECORDS_PER_FRAME_CHUNK, SLOT_EVENT_TAGS } from '../constants.ts';
 import { MAGIC, NUMBER_KIND, type NumberKind } from '../keys.ts';
 import { ByteWriter, clampI16, clampI8, clampU16, clampU32, clampU8, joinBytes, utf8Of } from './bytes.ts';
-import { CHANGE_LAYOUT, DELTA_KIND, SAMPLE_LAYOUT, hasBit, type EncodedRecord, type EventEntry, type FrameEntry, type Header, type PlayerEntry, type ReplayHeader, type StartState, type StreamChunkEntry } from './format.ts';
+import { CHANGE_LAYOUT, DELTA_KIND, SAMPLE_LAYOUT, hasBit, type EncodedRecord, type EventEntry, type FrameEntry, type Header, type PlayerEntry, type PageState, type ReplayHeader, type StartState, type StoredText, type StreamChunkEntry } from './format.ts';
 
 const WRITE_NUMBER: Readonly<Record<NumberKind, (writer: ByteWriter, value: number) => void>> = Object.freeze({
   [NUMBER_KIND.u8]: (writer: ByteWriter, value: number) => { writer.u8(clampU8(value)); },
@@ -79,8 +79,18 @@ export const startChunk = (start: StartState): Uint8Array => chunk(CHUNK.start, 
     .u8(clampU8(start.difficulty)).u8(start.multiplayer ? 1 : 0).bytes(hash).u32(clampU32(start.mapBytes)).longString(start.gameSettings);
   const { view } = start;
   for (const value of [view.innerWidth, view.innerHeight, view.pixelRatio, view.canvasWidth, view.canvasHeight, view.canvasLeft, view.canvasTop, view.canvasScale]) writer.f64(value);
-  writer.u8(clampU8(start.pointerLock)).f64(start.gamePointerX).f64(start.gamePointerY).u16(clampU16(start.storage.length));
-  for (const stored of start.storage) writer.string(stored.name).u8(clampU8(stored.flags)).u32(clampU32(stored.bytes)).longString(stored.text);
+  writer.u8(clampU8(start.pointerLock)).f64(start.gamePointerX).f64(start.gamePointerY);
+  writeStorage(writer, start.storage);
+});
+
+function writeStorage(writer: ByteWriter, storage: readonly StoredText[]): void {
+  writer.u16(clampU16(storage.length));
+  for (const stored of storage) writer.string(stored.name).u8(clampU8(stored.flags)).u32(clampU32(stored.bytes)).longString(stored.text);
+}
+
+export const pageChunk = (page: PageState): Uint8Array => chunk(CHUNK.page, (writer) => {
+  writer.f64(page.timeOrigin).f64(page.dateNow).f64(page.performanceNow).string(page.path).u32(clampU32(page.observed));
+  writeStorage(writer, page.storage);
 });
 
 export const streamChunk = (stream: StreamChunkEntry): Uint8Array => chunk(CHUNK.stream, (writer) => {

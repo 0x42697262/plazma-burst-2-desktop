@@ -5,11 +5,13 @@ import {
 import { DOMAIN_TEXT } from '../text.ts';
 import { ByteReader, ByteWriter, unzigzag, zigzag } from './bytes.ts';
 import { freshInputState, readInput, writeInput, type InputEntry, type InputState, type InputTag } from './input.ts';
+import { TASK_TAGS, freshTaskState, readTask, writeTask, type TaskEntry, type TaskState, type TaskTag } from './task.ts';
 
 export { unzigzag, zigzag };
 
 export type CommandEntry = Readonly<{ kind: typeof STREAM_KIND.tagged; tag: typeof STREAM_TAG.command; text: string }>;
 export type InputStreamEntry = Readonly<{ kind: typeof STREAM_KIND.tagged; tag: InputTag; input: InputEntry }>;
+export type TaskStreamEntry = Readonly<{ kind: typeof STREAM_KIND.tagged; tag: TaskTag; task: TaskEntry }>;
 
 export type StreamEntry =
   | Readonly<{ kind: typeof STREAM_KIND.date; value: number }>
@@ -18,11 +20,14 @@ export type StreamEntry =
   | Readonly<{ kind: typeof STREAM_KIND.toolRandom; count: number }>
   | Readonly<{ kind: typeof STREAM_KIND.message; connection: number; text: string }>
   | CommandEntry
-  | InputStreamEntry;
+  | InputStreamEntry
+  | TaskStreamEntry;
 
-export type StreamState = InputState & { lastDate: number; lastMicros: number; lastTenths: number; lastPerformance: number | null };
+export const isTaskEntry = (entry: StreamEntry): entry is TaskStreamEntry => entry.kind === STREAM_KIND.tagged && TASK_TAGS.has(entry.tag);
 
-export const freshStreamState = (): StreamState => ({ lastDate: 0, lastMicros: 0, lastTenths: 0, lastPerformance: null, ...freshInputState() });
+export type StreamState = InputState & TaskState & { lastDate: number; lastMicros: number; lastTenths: number; lastPerformance: number | null };
+
+export const freshStreamState = (): StreamState => ({ lastDate: 0, lastMicros: 0, lastTenths: 0, lastPerformance: null, ...freshInputState(), ...freshTaskState() });
 
 type CoarseForm = Readonly<{ tenths: number; steps: number }>;
 
@@ -143,6 +148,12 @@ export class StreamWriter {
     return flagsAt;
   }
 
+  task(entry: TaskEntry): void {
+    this.#flushRuns();
+    writeHead(this.#writer, STREAM_KIND.tagged, entry.tag);
+    writeTask(this.#writer, this.#state, entry);
+  }
+
   clearFlag(flagsAt: number, mask: number): void {
     if (flagsAt < 0 || flagsAt >= this.#writer.length) return;
     this.#writer.setU8At(flagsAt, this.#writer.u8At(flagsAt) & ~mask);
@@ -176,6 +187,10 @@ function readPerformance(reader: ByteReader, state: StreamState, form: number): 
 
 function readTagged(reader: ByteReader, state: StreamState, tag: number): StreamEntry {
   if (tag === STREAM_TAG.command) return { kind: STREAM_KIND.tagged, tag, text: reader.text() };
+  if (TASK_TAGS.has(tag)) {
+    const task = readTask(reader, state, tag);
+    return { kind: STREAM_KIND.tagged, tag: task.tag, task };
+  }
   const input = readInput(reader, state, tag);
   return { kind: STREAM_KIND.tagged, tag: input.tag, input };
 }

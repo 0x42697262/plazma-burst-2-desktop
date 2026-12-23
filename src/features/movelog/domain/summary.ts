@@ -1,6 +1,8 @@
-import { EVENT_TAG, STREAM_FLAG_BIT, STREAM_KIND, STREAM_TAG } from '../constants.ts';
+import { EVENT_TAG, RESOURCE, STREAM_FLAG_BIT, STREAM_KIND, STREAM_TAG } from '../constants.ts';
+import type { PageState, StoredText } from './format.ts';
 import { hasBit, type Header, type ReplayHeader, type StartState } from './format.ts';
 import { inertSettingsOf, type InertSetting } from './stock.ts';
+import { isTaskEntry } from './stream.ts';
 import type { ParsedLog } from './reader.ts';
 import { hexOf } from './login-hash.ts';
 
@@ -10,9 +12,13 @@ export type StreamCounts = {
   chunks: number; dateReads: number; performanceReads: number; gameRandomCalls: number; toolRandomCalls: number; commands: number; messages: number; messageBytes: number; restarts: number;
   firstDate: number | null; lastDate: number | null;
   inputs: Record<number, number>;
+  tasks: Record<number, number>;
+  resourceBytes: number;
 };
 export type StartSummary = Omit<StartState, 'mapHash' | 'storage'> & Readonly<{ mapHash: string; storage: readonly Readonly<{ name: string; flags: number; bytes: number }>[] }>;
-export type ReplaySummary = Readonly<ReplayHeader & { stream: StreamCounts; commands: readonly Mark[]; inert: readonly InertSetting[]; start: StartSummary | null }>;
+export type StoredSummary = Readonly<{ name: string; flags: number; bytes: number }>;
+export type PageSummary = Omit<PageState, 'storage'> & Readonly<{ storage: readonly StoredSummary[] }>;
+export type ReplaySummary = Readonly<ReplayHeader & { stream: StreamCounts; commands: readonly Mark[]; inert: readonly InertSetting[]; start: StartSummary | null; page: PageSummary | null }>;
 export type LogSummary = Readonly<{
   version: number;
   header: Header | null;
@@ -33,10 +39,11 @@ export type LogSummary = Readonly<{
 }>;
 
 const textBytes = new TextEncoder();
+const BODY_RESOURCES: ReadonlySet<number> = new Set([RESOURCE.fetchBody, RESOURCE.xhrLoad]);
 
 export function streamCountsOf(log: ParsedLog): StreamCounts {
   const counts: StreamCounts = {
-    chunks: log.streams.length, dateReads: 0, performanceReads: 0, gameRandomCalls: 0, toolRandomCalls: 0, commands: 0, messages: 0, messageBytes: 0, restarts: 0, firstDate: null, lastDate: null, inputs: {},
+    chunks: log.streams.length, dateReads: 0, performanceReads: 0, gameRandomCalls: 0, toolRandomCalls: 0, commands: 0, messages: 0, messageBytes: 0, restarts: 0, firstDate: null, lastDate: null, inputs: {}, tasks: {}, resourceBytes: 0,
   };
   for (const stream of log.streams) {
     if (hasBit(stream.flags, STREAM_FLAG_BIT.restart)) counts.restarts++;
@@ -50,7 +57,10 @@ export function streamCountsOf(log: ParsedLog): StreamCounts {
       else if (entry.kind === STREAM_KIND.toolRandom) counts.toolRandomCalls += entry.count;
       else if (entry.kind === STREAM_KIND.tagged) {
         if (entry.tag === STREAM_TAG.command) counts.commands++;
-        else counts.inputs[entry.tag] = (counts.inputs[entry.tag] ?? 0) + 1;
+        else if (isTaskEntry(entry)) {
+          counts.tasks[entry.tag] = (counts.tasks[entry.tag] ?? 0) + 1;
+          if (entry.task.tag === STREAM_TAG.resource && BODY_RESOURCES.has(entry.task.resource)) counts.resourceBytes += entry.task.size ?? 0;
+        } else counts.inputs[entry.tag] = (counts.inputs[entry.tag] ?? 0) + 1;
       } else {
         counts.messages++;
         counts.messageBytes += textBytes.encode(entry.text).length;
@@ -60,11 +70,11 @@ export function streamCountsOf(log: ParsedLog): StreamCounts {
   return counts;
 }
 
-export const startSummaryOf = (start: StartState): StartSummary => ({
-  ...start,
-  mapHash: hexOf(start.mapHash),
-  storage: start.storage.map((stored) => ({ name: stored.name, flags: stored.flags, bytes: stored.bytes })),
-});
+const storedSummaryOf = (storage: readonly StoredText[]): StoredSummary[] => storage.map((stored) => ({ name: stored.name, flags: stored.flags, bytes: stored.bytes }));
+
+export const startSummaryOf = (start: StartState): StartSummary => ({ ...start, mapHash: hexOf(start.mapHash), storage: storedSummaryOf(start.storage) });
+
+export const pageSummaryOf = (page: PageState): PageSummary => ({ ...page, storage: storedSummaryOf(page.storage) });
 
 const replaySummaryOf = (log: ParsedLog): ReplaySummary | null => (log.replay ? {
   ...log.replay,
@@ -72,6 +82,7 @@ const replaySummaryOf = (log: ParsedLog): ReplaySummary | null => (log.replay ? 
   commands: log.events.filter((event) => event.tag === EVENT_TAG.command).map((event) => ({ frame: event.frame, label: event.label ?? '' })),
   inert: inertSettingsOf(log.replay),
   start: log.start ? startSummaryOf(log.start) : null,
+  page: log.page ? pageSummaryOf(log.page) : null,
 } : null);
 
 export function summarize(log: ParsedLog): LogSummary {

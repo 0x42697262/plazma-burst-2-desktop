@@ -51,6 +51,15 @@ export type StartState = Readonly<{
   storage: readonly StoredText[];
 }>;
 
+export type PageState = Readonly<{
+  timeOrigin: number;
+  dateNow: number;
+  performanceNow: number;
+  path: string;
+  observed: number;
+  storage: readonly StoredText[];
+}>;
+
 export type StreamChunkEntry = Readonly<{ frame: number; flags: number; bytes: Uint8Array }>;
 
 export type PlayerEntry = Readonly<{ slot: number; loginHash: Uint8Array; team: number; isLocal: boolean }>;

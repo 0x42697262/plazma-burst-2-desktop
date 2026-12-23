@@ -9,7 +9,7 @@ import { summarize } from './domain/summary.ts';
 import { sha256 } from './domain/sha256.ts';
 import { hexOf, loginHash } from './domain/login-hash.ts';
 import { eventChunk, fileStart, frameChunks, headerChunk, playerChunk, stringChunk } from './domain/writer.ts';
-import { EVENT_TAG, FIELD_BIT, FIELD_BITS, KEYFRAME_FRAMES, PRESENT_BIT, ROLE } from './constants.ts';
+import { EVENT_TAG, FIELD_BIT, FORMAT_VERSION, FIELD_BITS, KEYFRAME_FRAMES, PRESENT_BIT, ROLE } from './constants.ts';
 
 const ALL_FIELDS = maskOf([...FIELD_BITS, PRESENT_BIT.fireKey, PRESENT_BIT.limpKey, PRESENT_BIT.onGround]);
 const HEADER: Header = {
@@ -78,7 +78,7 @@ function sampleLog(): { bytes: Uint8Array; samples: Sample[] } {
 test('round trip: header, strings, players, frames with change masks, events, gaps', () => {
   const { bytes, samples } = sampleLog();
   assert.equal(new TextDecoder().decode(bytes.subarray(0, 5)), 'PB2ML');
-  assert.equal(bytes[5], 3);
+  assert.equal(bytes[5], FORMAT_VERSION);
   const log = readLog(bytes);
   assert.deepEqual(log.header, HEADER);
   assert.deepEqual(log.strings, ['gun_rifle']);

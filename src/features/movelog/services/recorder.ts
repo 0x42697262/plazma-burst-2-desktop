@@ -10,7 +10,7 @@ import { EVERYONE, describeFilter, passesFilter, type Filter } from '../domain/f
 import { loginHash } from '../domain/login-hash.ts';
 import { isDeadReading, sampleOf, type CharacterReading } from '../domain/sample.ts';
 import { recordingIdOf, scopeKeyOf } from '../domain/scope.ts';
-import { eventChunk, fileStart, frameChunks, headerChunk, playerChunk, replayChunk, startChunk, streamChunk, stringChunk } from '../domain/writer.ts';
+import { eventChunk, fileStart, frameChunks, headerChunk, pageChunk, playerChunk, replayChunk, startChunk, streamChunk, stringChunk } from '../domain/writer.ts';
 import type { StartState } from '../domain/format.ts';
 import type { StartCounters } from '../adapters/start-state.ts';
 import { splitAtEntries } from '../domain/stream.ts';
@@ -175,11 +175,13 @@ export function createRecorder({ game, sink, settings, now, onPageHide, replay =
   function openStream(outbox: Outbox, tap: ReplayTap, stock: StockState): StreamCursor {
     const epoch = tap.epoch();
     const preamble = tap.take(0);
+    const page = tap.pageState();
     push(outbox, [
       replayChunk({
         seed: tap.seed, firstRandoms: tap.firstRandoms(), randomCallsBefore: tap.randomCallsAtEpoch(), complete: epoch === 0, stock: stock.stock, settings: stock.settings,
         features: stock.features, capabilities: stock.capabilities, settingOwners: stock.settingOwners, binds: stock.binds,
       }),
+      ...(page ? [pageChunk(page)] : []),
       ...streamChunks(PREAMBLE_FRAME, 0, preamble),
     ]);
     return { tap, epoch, offset: preamble.length };

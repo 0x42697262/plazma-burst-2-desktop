@@ -26,7 +26,7 @@ It records every player's movement and inputs once per game frame, into a compac
 | `movelog start --except <who,…>` | records everyone but these |
 | `movelog start --replay` | a replay recording of the next level: also the seed, every clock read, random call count, received message, input event and console command, and the state at the level start ([below](#replay-recordings)) |
 | `movelog start --replay --now` | a replay recording from now, in the running level; the file says it cannot be replayed from its start |
-| `movelog replay` | the replay capture in this page: seed, first random values, stream size, whether it starts at page load |
+| `movelog replay` | the replay capture in this page: seed, first random values, stream size, whether it starts at page load, which scheduling points get task markers |
 | `movelog stop` | stops now and closes the file (with an end event) |
 | `movelog mark <label>` | writes a label at this frame (`good`, `fail`, `boost` …) |
 | `movelog list` | the recordings, newest first: file, map, duration, size, players |
@@ -118,20 +118,24 @@ is named `…_unknown.pb2ml` and its header's map id is empty.
 
 ## Replay recordings
 
-A replay recording is complete enough to replay the match or level exactly: run the unmodified game
-again from page load with the same seed and feed it the same clock values, network messages, input
-events and commands in the same order; or begin at the level start from the state the file holds. The format: [movelog format](../formats/movelog.md#replay-recordings).
+A replay recording is complete enough to replay a level or match exactly from page load: run the unmodified
+game again from page load with the same seed and storage, run its tasks (animation frames, timers, asset
+arrivals, events) in the order the file's task markers give, and feed each task the same clock values,
+network messages, input events and commands; or begin at the level start from the state the file holds. The format: [movelog format](../formats/movelog.md#replay-recordings).
 
 To make one:
 
 1. Start the app with the capability on: `PB2_FEATURES=+movelog.replay npm start` (or
    `"movelog.replay": true` in `data/features.json`). It is off by default because it changes how the
-   page starts (below).
+   page starts (below). From then on the page notes everything from page load by itself: there is nothing
+   to arm before the level except choosing to record.
 2. In a menu, before the level: `movelog start --replay` (add `--keep` for every next level). It says the
-   recording starts at the next level start.
+   recording starts at the next level start. Typing it in the menu loses nothing: the file still holds
+   everything since page load.
 3. Start the level and play. `movelog stop` ends it; leaving the level ends it too.
-4. `movelog info 1` shows "Start: at a level start", the difficulty, the save's size, the features on and
-   the input counts. `movelog replay` shows what the page noted so far.
+4. `movelog info 1` shows "Start: at a level start", the difficulty, the save's size, the features on,
+   the input counts, the task marker counts and the storage at page load. `movelog replay` shows what the
+   page noted so far and which scheduling points it marks.
 
 Typed while a level runs, `movelog start --replay` says the level is already running and starts at the
 next level start (the next level, or the same one started again). `movelog start --replay --now` starts in
@@ -178,6 +182,22 @@ What the capability does, from app start:
   offset it maps the pointer with. Keys typed into a password field or the console's own input keep no text.
   An event a console bind, hotkey or free camera kept from the game is marked (format: "The app kept it from
   the game").
+- **Tasks (version 4).** The same script also replaces, before any game script runs, the page's scheduling
+  points: `requestAnimationFrame`, `setTimeout`, `setInterval`, `fetch` and the `Response` body readers,
+  `decodeAudioData`, `addEventListener` and `removeEventListener`, and the `on…` handler properties of the
+  window, documents, elements, `XMLHttpRequest`, sockets, data channels, IndexedDB, `FileReader` and audio
+  (`src/features/movelog/adapters/task-capture.ts`). Each calls the original and returns its value; a
+  callback is called through a wrapper that first writes a task marker: an animation frame with its id, a
+  timeout or interval tick with its id and delay, an asset arrival (fetch answer, body read, image, sound,
+  decoded audio) with its path, size and arrival time, another event with its type and target, a script
+  being evaluated. Every clock read, random call, message and input after a marker belongs to that task;
+  reads after a callback returned (its promise continuations) get a continuation marker. The app's own
+  callbacks (the console's ticks, its saves, the recorder's posts) are told apart by the caller's script and
+  are marked only when they put something in the stream ([format](../formats/movelog.md#task-markers)).
+- **Page load (version 4).** When the script starts, before any game script, it keeps the page's storage:
+  the save (`localStorage` `plazma_burst2`, the login proof hidden) and `debug` in full, other keys and the
+  cookies by name and size only (the `login` and `password` cookies are secrets), the time origin and the
+  path. The PAGE chunk holds them, so a replay from page load starts from the save the game read.
 - **Start state.** At the frame the recording starts, the START chunk holds the game save
   (`localStorage` `plazma_burst2`, with `first_login_proof` hidden; other `localStorage` keys by name and
   size only), the difficulty, the game's settings globals, the map text's SHA-256, the view and stage
@@ -191,7 +211,12 @@ Why the script comes first: the game keeps its own copy of `Date.now` in an `ENT
 reloads the page when `Date.now` is no longer that function (`frame2.js:27725-27752`; on in
 multiplayer on the `/h5/` page). Installed before any game script, the copy the game keeps is the
 noting one, and it never changes. The integrity scan only covers functions that are enumerable
-properties of `globalThis` and `$ММ` (`main.js:1062-1082`), not `Date`, `performance` or `Math`. The tap
+properties of `globalThis` and `$ММ` (`main.js:1062-1082`), not `Date`, `performance` or `Math`. The
+replaced `requestAnimationFrame`, `setTimeout`, `setInterval` and `fetch` are such properties: the scan,
+which starts at `window.onload` (`main.js:1140`), stores their source as it finds it and later compares it
+with their source again (`main.js:985`); the tap never replaces them a second time, so the two match.
+The `on…` properties read back as the function the game set, so the scan sees the game's own `onload` and
+`onerror`. Checked: a 43 s singleplayer run on the `/h5/` page, where the scan runs, did not reload. The tap
 adds no global: the page finds it through a `Symbol.for` key on `Math`, which `for … in` never lists.
 
 What it holds and does not:
@@ -207,8 +232,12 @@ What it holds and does not:
 - **Not noted:** `new Date()` with no argument reads the clock without `Date.now` (`frame2.js:13377`,
   the month for the seasonal look, at load; `actions.js:4658`); the first `Date.now` value of the stream
   is milliseconds from it. `requestAnimationFrame` timestamps are not read by the game (its loops,
-  `main.js:176-186`, `:1276-1292`, take none). The order `setTimeout`, `setInterval` and socket callbacks
-  run in is not stored; the clock values and messages in between are.
+  `main.js:176-186`, `:1276-1292`, take none), so the markers do not hold them. Asset bodies and server
+  answers are not stored, only their path, size and arrival: the game's own files are the same for the same
+  build. Promise continuations of promises the tap did not hand out, `queueMicrotask` and handlers written as
+  HTML attributes have no marker of their own.
+- **Promise rejections:** the tap's reaction to a `fetch`, body read or `decodeAudioData` promise handles a
+  rejection, so a failure the game leaves unhandled no longer raises `unhandledrejection`.
 - **Stock or not:** the REPLAY chunk says whether hooks, mods and the lobby task guard were on, which
   console settings differ from their defaults and whether key binds are set, and lists every feature and
   capability that was on; commands are in the stream.
@@ -219,9 +248,10 @@ What it holds and does not:
   singleplayer). Past that it starts again: `movelog replay` says the stream was cut, a recording made
   after that says it does not start at page load, and one being made gets a restart flag.
 
-Size: about 180 KB a minute in singleplayer with the mouse moving (measured, version 2 took 210 KB in the
-same run, [format](../formats/movelog.md#size)), plus the stream from page load (about 46 KB in that run)
-and 10 KB for the start state; an estimated 0.5 to 1 MB a minute in a full match.
+Size: about 200 KB a minute in singleplayer with the mouse moving (measured; version 3 took 168 KB in the
+same run, the task markers add about 30 KB, [format](../formats/movelog.md#size)), plus the stream from page
+load (about 120 KB in that run, 45 KB in version 3) and 16 KB for the page and start state; an estimated
+0.5 to 1 MB a minute in a full match.
 
 ## Turning it off
 

@@ -10,7 +10,7 @@ type Tag<Name extends keyof typeof STREAM_TAG> = typeof STREAM_TAG[Name];
 export type KeyTag = Tag<'keyDown'> | Tag<'keyUp'>;
 export type MouseTag = Tag<'pointerMove'> | Tag<'mouseDown'> | Tag<'mouseUp'> | Tag<'click'> | Tag<'contextMenu'> | Tag<'mouseOver'> | Tag<'mouseOut'>;
 export type FocusTag = Tag<'focus'> | Tag<'blur'>;
-export type InputTag = Exclude<StreamTag, Tag<'command'>>;
+export type InputTag = Exclude<StreamTag, Tag<'command'> | Tag<'animationFrame'> | Tag<'timeout'> | Tag<'interval'> | Tag<'continuation'> | Tag<'script'> | Tag<'resource'> | Tag<'event'>>;
 
 type Base = Readonly<{ flags: number; target: number }>;
 export type MousePosition = Readonly<{ button: number; buttons: number; clientX: number; clientY: number; pageX: number; pageY: number; movementX: number; movementY: number }>;

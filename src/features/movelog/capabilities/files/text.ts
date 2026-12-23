@@ -54,6 +54,8 @@ export const FILES_TEXT = Object.freeze({
   replayStock: (stock: string, settings: string) => `    ${stock ? `Not the stock game: ${stock}` : 'Stock game: no hooks, no mods, no console settings'}${settings ? ` (${settings})` : ''}`,
   replayStream: (dates: number, performance: number, randoms: number, toolRandoms: number, messages: number, messageSize: string, restarts: number) => `    Stream: ${dates} Date.now and ${performance} performance.now reads, ${randoms} random calls (${toolRandoms} by the app), ${messages} messages (${messageSize})${restarts ? `, ${restarts} cut${restarts === 1 ? '' : 's'}` : ''}`,
   replayInputs: (counts: string) => `    Inputs: ${counts}`,
+  replayTasks: (counts: string, bodies: string) => `    Tasks: ${counts} (bodies read: ${bodies})`,
+  page: (path: string, storage: string) => `    Page load: ${path || '?'}, storage: ${storage || 'none'}`,
   inputCount: (name: string, count: number) => `${name} ${count}`,
   start: (kind: string, pageFrame: number, difficulty: string) => `    Start: ${kind}, page frame ${pageFrame}, difficulty ${difficulty}`,
   startMap: (mapBytes: number, mapHash: string, storage: string) => `    Map text ${mapBytes} bytes (sha256 ${mapHash}…), storage: ${storage || 'none'}`,

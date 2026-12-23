@@ -101,7 +101,7 @@ export function installInputCapture(scope: CaptureScope, tap: ReplayTap): InputC
     try {
       const entry = entryOf(tag, event);
       const isCheckable = watching && (event.target as unknown) !== scope.window && entry.tag !== STREAM_TAG.gamePointer;
-      const note = tap.input(isCheckable ? { ...entry, flags: entry.flags | APP_TOOK } : entry);
+      const note = tap.input(isCheckable ? { ...entry, flags: entry.flags | APP_TOOK } : entry, event);
       if (isCheckable) pending.set(event, note);
     } catch {
       return;

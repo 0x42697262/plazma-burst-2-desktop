@@ -2,6 +2,9 @@ import { FIRST_RANDOMS, STREAM_BYTES_MAX } from '../constants.ts';
 import { REPLAY_TAP_SYMBOL } from '../keys.ts';
 import { StreamWriter } from '../domain/stream.ts';
 import type { InputEntry } from '../domain/input.ts';
+import { TaskTracker } from '../domain/task-tracker.ts';
+import { CONTINUATION, type TaskEntry } from '../domain/task.ts';
+import type { PageState } from '../domain/format.ts';
 
 type Clock = { now: () => number };
 type RandomSource = { random: () => number };
@@ -11,11 +14,23 @@ export type TapScope = Readonly<{ date: Clock; performance: Clock; math: RandomS
 export type InputNote = Readonly<{ flagsAt: number; epoch: number }>;
 export type InputControl = Readonly<{ watchDelivery(document: EventTarget): void; setAppTargetCheck(check: (target: unknown) => boolean): void; isWatching(): boolean }>;
 
+export type PageSnapshot = Omit<PageState, 'observed'>;
+export type ScriptSource = Readonly<{ now(): unknown; entryOf(script: unknown): TaskEntry }>;
+
 export type ReplayTap = Readonly<{
   seed: number;
+  taskBegin(key: unknown, isLazy: boolean, entryOf: () => TaskEntry): void;
+  taskEnd(): void;
+  taskMarker(entry: TaskEntry, isLazy: boolean): void;
+  taskDepth(): number;
+  setScriptSource(source: ScriptSource): void;
+  arrival(): number;
+  setPageState(state: PageSnapshot): void;
+  observe(bits: number): void;
+  pageState(): PageState | null;
   dateReads(): number;
   performanceReads(): number;
-  input(entry: InputEntry): InputNote;
+  input(entry: InputEntry, key?: unknown): InputNote;
   clearInputFlag(note: InputNote, mask: number): void;
   attachInputs(control: InputControl): void;
   inputs(): InputControl | null;
@@ -32,6 +47,7 @@ export type ReplayTap = Readonly<{
 
 const TAP_KEY = Symbol.for(REPLAY_TAP_SYMBOL);
 const never = (): boolean => false;
+const NO_SCRIPTS: ScriptSource = Object.freeze({ now: () => null, entryOf: () => CONTINUATION });
 
 export function installReplayTap(scope: TapScope, seed: number, limit: number = STREAM_BYTES_MAX): ReplayTap {
   const stream = new StreamWriter();
@@ -46,6 +62,20 @@ export function installReplayTap(scope: TapScope, seed: number, limit: number = 
   let dateReads = 0;
   let performanceReads = 0;
   let inputControl: InputControl | null = null;
+  let scripts: ScriptSource = NO_SCRIPTS;
+  let page: PageSnapshot | null = null;
+  let observed = 0;
+  const tracker = new TaskTracker({
+    write: (entry) => { stream.task(entry); },
+    scriptNow: () => {
+      try {
+        return scripts.now();
+      } catch {
+        return null;
+      }
+    },
+    scriptEntry: (script) => scripts.entryOf(script),
+  });
 
   const isTool = (): boolean => {
     try {
@@ -68,6 +98,7 @@ export function installReplayTap(scope: TapScope, seed: number, limit: number = 
     const value = nativeDateNow.call(scope.date);
     if (!isTool()) {
       dateReads++;
+      tracker.entry();
       stream.date(value);
       keepWithinLimit();
     }
@@ -78,6 +109,7 @@ export function installReplayTap(scope: TapScope, seed: number, limit: number = 
     const value = nativePerformanceNow.call(scope.performance);
     if (!isTool()) {
       performanceReads++;
+      tracker.entry();
       stream.performance(value);
       keepWithinLimit();
     }
@@ -88,15 +120,32 @@ export function installReplayTap(scope: TapScope, seed: number, limit: number = 
     const value = nativeRandom.call(scope.math);
     randomCalls++;
     if (firstRandoms.length < FIRST_RANDOMS) firstRandoms.push(value);
+    tracker.entry();
     stream.random(isTool());
     return value;
   };
 
   const tap: ReplayTap = Object.freeze({
     seed,
+    taskBegin: (key: unknown, isLazy: boolean, entryOf: () => TaskEntry) => { tracker.begin(key, isLazy, entryOf); },
+    taskEnd: () => {
+      tracker.end();
+      keepWithinLimit();
+    },
+    taskMarker: (entry: TaskEntry, isLazy: boolean) => {
+      tracker.marker(entry, isLazy);
+      keepWithinLimit();
+    },
+    taskDepth: () => tracker.depth,
+    setScriptSource: (source: ScriptSource) => { scripts = source; },
+    arrival: () => nativePerformanceNow.call(scope.performance),
+    setPageState: (state: PageSnapshot) => { page = state; },
+    observe: (bits: number) => { observed |= bits; },
+    pageState: () => (page ? { ...page, observed } : null),
     dateReads: () => dateReads,
     performanceReads: () => performanceReads,
-    input: (entry: InputEntry) => {
+    input: (entry: InputEntry, key: unknown = null) => {
+      tracker.input(key);
       const note = { flagsAt: stream.input(entry), epoch };
       keepWithinLimit();
       return note;
@@ -113,10 +162,12 @@ export function installReplayTap(scope: TapScope, seed: number, limit: number = 
     length: () => stream.length,
     take: (from: number) => stream.take(from),
     message: (connection: number, text: string) => {
+      tracker.entry();
       stream.message(connection, text);
       keepWithinLimit();
     },
     command: (line: string) => {
+      tracker.entry();
       stream.command(line);
       keepWithinLimit();
     },

@@ -213,7 +213,7 @@ test('a replay recording armed in a menu starts at the next level start and hold
   menu.recorder.stop();
   await settle();
   const log = readLog(menu.sink.bytesOf(menu.sink.posts[0]?.recording ?? ''));
-  assert.equal(log.version, 3);
+  assert.equal(log.version, 4);
   assert.equal(log.start?.kind, START_KIND.levelStart);
   assert.equal(log.start?.pageFrame, 2);
   assert.equal(log.start?.difficulty, DIFFICULTY.hard);

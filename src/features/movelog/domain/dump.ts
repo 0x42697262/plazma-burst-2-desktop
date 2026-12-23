@@ -1,9 +1,9 @@
 import {
-  INPUT_VERSION, CONTROL_DECIMALS, CONTROL_SCALE, CROUCH_SCALE, EVENT_TAG, FIELD_BIT, FRAME_FLAG_BIT, MILLISECONDS_PER_SECOND, NO_GUN, POSITION_DECIMALS, POSITION_SCALE,
+  INPUT_VERSION, TASK_VERSION, CONTROL_DECIMALS, CONTROL_SCALE, CROUCH_SCALE, EVENT_TAG, FIELD_BIT, FRAME_FLAG_BIT, MILLISECONDS_PER_SECOND, NO_GUN, POSITION_DECIMALS, POSITION_SCALE,
   SECONDS_DECIMALS, SLOT_EVENT_TAGS, STEP_DECIMALS, STEP_SCALE, VELOCITY_DECIMALS, VELOCITY_SCALE,
 } from '../constants.ts';
 import { DUMP_TEXT, NAMES_TEXT } from '../text.ts';
-import { hasBit, type EventEntry, type StartState } from './format.ts';
+import { hasBit, type EventEntry, type PageState, type StartState } from './format.ts';
 import { STORAGE_FLAG_BIT } from '../constants.ts';
 import { inertSettingsOf } from './stock.ts';
 import { streamCountsOf } from './summary.ts';
@@ -48,17 +48,26 @@ const startLine = (start: StartState): string => DUMP_TEXT.start(
   start.storage.map((stored) => DUMP_TEXT.storedText(stored.name, stored.bytes, storedNote(stored.flags))).join(NAMES_TEXT.listJoiner), hexOf(start.mapHash), start.mapBytes,
 );
 
+const pageLine = (page: PageState): string => DUMP_TEXT.page(
+  page.path, page.timeOrigin, namesOfBits(page.observed, NAMES_TEXT.observed),
+  page.storage.map((stored) => DUMP_TEXT.storedText(stored.name, stored.bytes, storedNote(stored.flags))).join(NAMES_TEXT.listJoiner),
+);
+
 function replayLines(log: ParsedLog): string[] {
   const { replay } = log;
   if (!replay) return [];
   const inert = inertSettingsOf(replay).map((setting) => DUMP_TEXT.inertSetting(setting.key, setting.owner)).join(NAMES_TEXT.listJoiner);
-  const inputs = Object.entries(streamCountsOf(log).inputs).map(([tag, count]) => DUMP_TEXT.inputCount(NAMES_TEXT.inputs[Number(tag)] ?? NAMES_TEXT.unknown(Number(tag)), count));
+  const counts = streamCountsOf(log);
+  const tasks = Object.entries(counts.tasks).map(([tag, count]) => DUMP_TEXT.inputCount(NAMES_TEXT.tasks[Number(tag)] ?? NAMES_TEXT.unknown(Number(tag)), count));
+  const inputs = Object.entries(counts.inputs).map(([tag, count]) => DUMP_TEXT.inputCount(NAMES_TEXT.inputs[Number(tag)] ?? NAMES_TEXT.unknown(Number(tag)), count));
   return [
     DUMP_TEXT.replay(replay.seed, replay.firstRandoms.length, replay.complete, stockNames(replay.stock), replay.settings),
+    ...(log.page ? [pageLine(log.page)] : []),
     ...(log.start ? [startLine(log.start)] : []),
     ...(replay.features || replay.capabilities ? [DUMP_TEXT.flagsOn(replay.features, replay.capabilities)] : []),
     ...(inert ? [DUMP_TEXT.inert(inert)] : []),
     ...(log.version >= INPUT_VERSION ? [DUMP_TEXT.inputCounts(inputs.join(NAMES_TEXT.listJoiner))] : []),
+    ...(log.version >= TASK_VERSION ? [DUMP_TEXT.taskCounts(tasks.join(NAMES_TEXT.listJoiner), counts.resourceBytes)] : []),
   ];
 }
 
