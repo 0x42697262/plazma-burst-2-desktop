@@ -1,4 +1,4 @@
-export const FORMAT_VERSION = 4;
+export const FORMAT_VERSION = 5;
 export const INPUT_VERSION = 3;
 export const TASK_VERSION = 4;
 export const MAGIC_BYTES = 5;
@@ -71,6 +71,7 @@ export const APP_FLAG_FACTOR = 2;
 export const SIZE_OFFSET = 1;
 export const RESOURCE = Object.freeze({
   fetchResponse: 1, fetchBody: 2, fetchFailed: 3, imageLoad: 4, imageError: 5, media: 6, xhrLoad: 7, xhrFailed: 8, audioDecoded: 9, audioFailed: 10,
+  digestDone: 11, digestFailed: 12, clipboardRead: 13, clipboardWritten: 14, clipboardFailed: 15, blobRead: 16, blobFailed: 17, peerStep: 18, peerFailed: 19,
 });
 export const TASK_FLAG_BIT = Object.freeze({ app: 0, query: 1 });
 export const EVENT_TARGET_KIND = Object.freeze({
@@ -80,6 +81,7 @@ export const EVENT_TARGET_KIND = Object.freeze({
 export const STORED_RESULT = Object.freeze({ none: 0, blob: 1, bytes: 2, text: 3, other: 4 });
 export const OBSERVED_BIT = Object.freeze({
   animationFrames: 0, timeouts: 1, intervals: 2, listeners: 3, handlers: 4, fetch: 5, bodies: 6, audioDecoding: 7, scripts: 8, appCallers: 9, storage: 10,
+  digests: 11, clipboard: 12, blobs: 13, peerConnection: 14,
 });
 export const APP_STACK_FRAMES = 12;
 export const XHR_DONE = 4;
@@ -97,6 +99,9 @@ export const EXACT_WHOLE_MAX = 2 ** 50;
 export const START_KIND = Object.freeze({ levelStart: 0, midLevel: 1 });
 export const DIFFICULTY = Object.freeze({ unknown: 0, easy: 1, normal: 2, hard: 3, impossible: 4 });
 export const STORAGE_FLAG_BIT = Object.freeze({ redacted: 0, notStored: 1, cookie: 2 });
+export const SESSION_FLAG_BIT = Object.freeze({ fresh: 0 });
+export const COUNT_OFFSET = 1;
+export const READ_SAVE_TIMEOUT_MS = 10_000;
 export const SHA256_BYTES = 32;
 export const VIEW_NUMBERS = 7;
 export const HASH_SHOWN_CHARACTERS = 16;

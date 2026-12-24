@@ -1,19 +1,21 @@
 import { ROUTE_NAME } from '#shared/contract/keys.ts';
 import { HTTP_METHOD, STATUS } from '#wrapper/http/keys.ts';
 import { errorResponse, jsonResponse, notFound, textResponse } from '#wrapper/http/responses.ts';
+import { typedResponse } from '#wrapper/platform/responses.ts';
+import { HTML_TYPE } from '#wrapper/platform/keys.ts';
 import { StatusError } from '#wrapper/http/status-error.ts';
 import type { DevRoute, RequestContext } from '#wrapper/feature-types.ts';
 import type { Logger } from '#kernel/log/logger.ts';
 import { LOG_LEVEL } from '#kernel/log/constants.ts';
 import { DUMP_LIMIT_DEFAULT, DUMP_LIMIT_MAX } from '../constants.ts';
 import { MOVELOG_EVENT } from '../events.ts';
-import { LINE_BREAK, QUERY, SLOT_WORD } from '../keys.ts';
+import { BLANK_PAGE, LINE_BREAK, QUERY, SLOT_WORD } from '../keys.ts';
 import { FILE_TEXT, ROUTE_TEXT } from '../text.ts';
 import { dumpLines } from '../domain/dump.ts';
 import { infoOf } from '../domain/summary.ts';
 import type { RecordingFiles } from '../adapters/recording-files.ts';
 
-export type MovelogRouteDeps = Readonly<{ files: RecordingFiles; log: Logger; record?: boolean; read?: boolean }>;
+export type MovelogRouteDeps = Readonly<{ files: RecordingFiles; log: Logger; record?: boolean; read?: boolean; replay?: boolean }>;
 
 type Handler = (request: Request, url: URL) => Promise<Response>;
 
@@ -33,7 +35,7 @@ const localOnly = (handle: Handler) => async (request: Request, url: URL, contex
   }
 };
 
-export function movelogRoutes({ files, log, record = true, read = true }: MovelogRouteDeps): DevRoute[] {
+export function movelogRoutes({ files, log, record = true, read = true, replay = false }: MovelogRouteDeps): DevRoute[] {
   const fileOf = (url: URL): string => url.searchParams.get(QUERY.file) ?? '';
 
   async function append(request: Request, url: URL): Promise<Response> {
@@ -75,5 +77,7 @@ export function movelogRoutes({ files, log, record = true, read = true }: Movelo
     { name: ROUTE_NAME.movelogDump, handle: localOnly(dump) },
     { name: ROUTE_NAME.movelogDelete, handle: localOnly(remove) },
   ];
-  return [...(record ? recordRoutes : []), ...(read ? readRoutes : [])];
+  const blank: Handler = () => Promise.resolve(typedResponse(BLANK_PAGE, HTML_TYPE, false));
+  const replayRoutes: DevRoute[] = [{ name: ROUTE_NAME.movelogBlank, handle: localOnly(blank) }];
+  return [...(record ? recordRoutes : []), ...(read ? readRoutes : []), ...(replay ? replayRoutes : [])];
 }

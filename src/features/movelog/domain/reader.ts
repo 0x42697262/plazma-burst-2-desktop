@@ -1,10 +1,10 @@
 import {
-  CHUNK, CHUNK_HEAD_BYTES, FIELD_BIT, FILE_START_BYTES, FORMAT_VERSION, LABEL_EVENT_TAGS, LOGIN_HASH_BYTES, MAGIC_BYTES, SHA256_BYTES, SLOT_EVENT_TAGS, STREAM_FLAG_BIT, type Role,
+  CHUNK, CHUNK_HEAD_BYTES, COUNT_OFFSET, FIELD_BIT, FILE_START_BYTES, FORMAT_VERSION, LABEL_EVENT_TAGS, LOGIN_HASH_BYTES, MAGIC_BYTES, SHA256_BYTES, SLOT_EVENT_TAGS, STREAM_FLAG_BIT, type Role,
 } from '../constants.ts';
 import { MAGIC, NUMBER_KIND, type NumberKind } from '../keys.ts';
 import { DOMAIN_TEXT } from '../text.ts';
 import { ByteReader } from './bytes.ts';
-import { CHANGE_LAYOUT, DELTA_KIND, EMPTY_SAMPLE, SAMPLE_LAYOUT, hasBit, type EventEntry, type Header, type PageState, type PlayerEntry, type ReplayHeader, type Sample, type StartState, type StoredText } from './format.ts';
+import { CHANGE_LAYOUT, DELTA_KIND, EMPTY_SAMPLE, SAMPLE_LAYOUT, hasBit, type EventEntry, type Header, type PageSession, type PageState, type PlayerEntry, type ReplayHeader, type Sample, type StartState, type StoredText } from './format.ts';
 import { freshStreamState, readStream, type StreamEntry, type StreamState } from './stream.ts';
 
 export type DecodedRecord = Readonly<{ slot: number; mask: number; sample: Sample }>;
@@ -81,9 +81,19 @@ function readStart(reader: ByteReader): StartState {
   return { ...counts, view, ...pointer, storage: readStorage(reader) };
 }
 
-const readPage = (reader: ByteReader): PageState => ({
-  timeOrigin: reader.f64(), dateNow: reader.f64(), performanceNow: reader.f64(), path: reader.string(), observed: reader.u32(), storage: readStorage(reader),
-});
+const countOf = (field: number): number | null => (field === 0 ? null : field - COUNT_OFFSET);
+
+function readSession(reader: ByteReader): PageSession {
+  const flags = reader.u8();
+  const load = reader.varint();
+  const copied = Array.from({ length: reader.u16() }, () => reader.string());
+  return { flags, load, copied, databases: countOf(reader.varint()), caches: countOf(reader.varint()), workers: countOf(reader.varint()) };
+}
+
+function readPage(reader: ByteReader): PageState {
+  const page = { timeOrigin: reader.f64(), dateNow: reader.f64(), performanceNow: reader.f64(), path: reader.string(), observed: reader.u32(), storage: readStorage(reader) };
+  return { ...page, session: reader.left ? readSession(reader) : null };
+}
 
 function readStreamChunk(reader: ByteReader, state: StreamState): DecodedStream {
   const frame = reader.u32();

@@ -36,11 +36,22 @@ export const NAMES_TEXT = Object.freeze({
   tasks: Object.freeze({
     18: 'animation frames', 19: 'timeouts', 20: 'interval ticks', 21: 'continuations', 22: 'scripts', 23: 'asset loads', 24: 'other events',
   } as Readonly<Record<number, string>>),
-  observed: Object.freeze(['animation frames', 'timeouts', 'intervals', 'event listeners', 'on… handlers', 'fetch', 'response bodies', 'audio decoding', 'scripts', 'app callers', 'storage']),
+  observed: Object.freeze([
+    'animation frames', 'timeouts', 'intervals', 'event listeners', 'on… handlers', 'fetch', 'response bodies', 'audio decoding', 'scripts', 'app callers', 'storage',
+    'crypto digests', 'clipboard', 'blob reads', 'peer connection steps',
+  ]),
   unknown: (value: number) => `#${value}`,
   none: 'none',
   joiner: '+',
   listJoiner: ', ',
+});
+
+const countText = (count: number | null): string => (count === null ? '?' : String(count));
+
+export type SessionFacts = Readonly<{ fresh: boolean; load: number; copied: readonly string[]; cookies: number; databases: number | null; caches: number | null; workers: number | null }>;
+
+export const SESSION_TEXT = Object.freeze({
+  describe: (facts: SessionFacts) => `${facts.fresh ? `fresh, in memory, page load ${facts.load}, copied in: ${facts.copied.join(', ') || 'nothing'}` : 'the app\'s normal session, not fresh'}; at page load ${facts.cookies} cookie${facts.cookies === 1 ? '' : 's'}, IndexedDB databases ${countText(facts.databases)}, Cache Storage caches ${countText(facts.caches)}, service workers ${countText(facts.workers)}`,
 });
 
 export const DUMP_TEXT = Object.freeze({
@@ -75,6 +86,7 @@ export const DUMP_TEXT = Object.freeze({
   inputCounts: (counts: string) => `  inputs: ${counts || 'none'}`,
   taskCounts: (counts: string, bodyBytes: number) => `  tasks: ${counts || 'none'}; bodies read ${bodyBytes} bytes`,
   page: (path: string, timeOrigin: number, observed: string, storage: string) => `  page load: ${path || '?'}, time origin ${timeOrigin}, observed ${observed || 'nothing'}, storage ${storage || 'none'}`,
+  session: (described: string) => `  session: ${described}`,
   inputCount: (name: string, count: number) => `${name} ${count}`,
   plainEvent: (name: string) => `  event: ${name}`,
   limited: (limit: number) => `(stopped after ${limit} records: --limit N shows more)`,
@@ -93,6 +105,10 @@ export const FILE_TEXT = Object.freeze({
 
 export const WRAPPER_TEXT = Object.freeze({
   seeded: (seed: number) => `Replay recording (movelog.replay): the game starts with random seed ${seed}, chosen for this run`,
+  freshSession: (load: number, copied: string) => `Replay recording: the game page runs in a fresh in-memory session (page load ${load}); copied in from the normal session: ${copied || 'nothing (it has no save)'}`,
+  copiedItem: (name: string, size: string, hidden: boolean) => `${name} (${size}${hidden ? ', login proof hidden' : ''})`,
+  copyFailed: (message: string) => `Replay recording: the save could not be read from the normal session (${message}); the page starts with no save`,
+  readTimedOut: (milliseconds: number) => `no answer in ${milliseconds} ms`,
 });
 
 export const ROUTE_TEXT = Object.freeze({

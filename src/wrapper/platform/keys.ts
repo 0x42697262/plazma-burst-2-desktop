@@ -58,6 +58,7 @@ export const WINDOW_EVENT = Object.freeze({
   unresponsive: 'unresponsive',
   responsive: 'responsive',
   navigate: 'did-navigate',
+  startNavigation: 'did-start-navigation',
   finishLoad: 'did-finish-load',
   paint: 'paint',
   closed: 'closed',

@@ -26,6 +26,7 @@ export const ROUTE_NAME = Object.freeze({
   movelogInfo: 'moveloginfo',
   movelogDump: 'movelogdump',
   movelogDelete: 'movelogdelete',
+  movelogBlank: 'movelogblank',
 });
 
 export const MAP_MARKER = Object.freeze({

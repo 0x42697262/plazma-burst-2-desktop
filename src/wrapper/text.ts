@@ -22,4 +22,5 @@ export const APP_TEXT = Object.freeze({
   serverListItem: 'Server list',
   windowMenu: 'Window',
   notWatching: (file: string, message: string) => `Not watching ${file}: ${message}`,
+  noFreshSession: 'the fresh replay session is not set up',
 });

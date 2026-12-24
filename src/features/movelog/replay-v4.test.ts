@@ -323,9 +323,10 @@ test('a version 4 recording holds the page-load state right after REPLAY: the sa
   await settle();
   const bytes = sink.bytesOf(sink.posts[0]?.recording ?? '');
   const log = readLog(bytes);
-  assert.equal(log.version, 4);
+  assert.equal(log.version, 5);
   assert.deepEqual(log.page && { ...log.page, storage: log.page.storage.map((stored) => [stored.name, stored.flags, stored.text]) }, {
     timeOrigin: 1_767_225_000_000, dateNow: 1_767_225_000_012, performanceNow: 12.5, path: '/h5/index.html', observed: bit(OBSERVED_BIT.timeouts),
+    session: { flags: 0, load: 0, copied: [], databases: null, caches: null, workers: null },
     storage: [
       ['plazma_burst2', bit(STORAGE_FLAG_BIT.redacted), '{"first_uid":"1","first_login_proof":"‹redacted›"}'],
       ['debug', 0, 'simple-peer'],

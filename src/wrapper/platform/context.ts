@@ -5,6 +5,7 @@ import type { RequestFetch } from './game-files.ts';
 export type PageContext = {
   remote: boolean;
   server?: boolean;
+  fresh?: boolean;
   name: string;
   fetch: RequestFetch;
   kvFile: KvFile | null;

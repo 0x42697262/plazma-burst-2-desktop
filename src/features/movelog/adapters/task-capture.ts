@@ -7,6 +7,7 @@ import {
 import { bitOf } from '../domain/format.ts';
 import { assetPathOf, delayOf, isAppStack, sizeOfValue, storedResultOf, type StackRules } from '../domain/asset.ts';
 import type { EventTask, ResourceTask, TaskEntry, TimerTag } from '../domain/task.ts';
+import { PROMISE_WATCHES, type PromiseWatch } from '../domain/promise-watch.ts';
 import type { ReplayTap } from './replay-tap.ts';
 
 type Callable = (this: unknown, ...args: unknown[]) => unknown;
@@ -325,6 +326,27 @@ export function installTaskCapture(scope: Scope, tap: ReplayTap, options: TaskCa
     observed |= bitOf(OBSERVED_BIT.audioDecoding);
   }
 
+  const settled = (kind: number, size: number | null, isApp: boolean, detail: string): ResourceTask => ({
+    tag: STREAM_TAG.resource, resource: kind, flags: appFlag(isApp), path: '', size, arrival: tap.arrival(), width: 0, height: 0, detail,
+  });
+
+  function wrapPromiseMethod(watch: PromiseWatch): void {
+    const prototype = prototypeOf(scope, watch.className);
+    const native = prototype?.[watch.method];
+    if (!prototype || !isCallable(native)) return;
+    const { method } = watch;
+    prototype[method] = sameShape(function (this: unknown, ...args: unknown[]): unknown {
+      const isApp = isAppCaller();
+      const promise = Reflect.apply(native, this, args);
+      after(promise, (value) => {
+        const facts = { method, args, value, isApp };
+        tap.taskMarker(settled(watch.done, safely(() => watch.size(facts), null), isApp, safely(() => watch.detail(facts), '')), isApp);
+      }, () => { tap.taskMarker(settled(watch.failed, null, isApp, method), isApp); });
+      return promise;
+    }, native);
+    observed |= bitOf(watch.bit);
+  }
+
   function watchScripts(): void {
     const prototype = prototypeOf(scope, DOCUMENT_CLASS);
     const getter = prototype ? accessorOf(prototype, CURRENT_SCRIPT_PROPERTY)?.get : undefined;
@@ -349,6 +371,7 @@ export function installTaskCapture(scope: Scope, tap: ReplayTap, options: TaskCa
   wrapFetch();
   wrapBodies();
   wrapAudioDecoding();
+  for (const watch of PROMISE_WATCHES) wrapPromiseMethod(watch);
   tap.observe(observed);
   return observed;
 }

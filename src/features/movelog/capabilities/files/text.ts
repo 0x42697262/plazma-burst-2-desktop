@@ -56,6 +56,7 @@ export const FILES_TEXT = Object.freeze({
   replayInputs: (counts: string) => `    Inputs: ${counts}`,
   replayTasks: (counts: string, bodies: string) => `    Tasks: ${counts} (bodies read: ${bodies})`,
   page: (path: string, storage: string) => `    Page load: ${path || '?'}, storage: ${storage || 'none'}`,
+  session: (described: string) => `    Session: ${described}`,
   inputCount: (name: string, count: number) => `${name} ${count}`,
   start: (kind: string, pageFrame: number, difficulty: string) => `    Start: ${kind}, page frame ${pageFrame}, difficulty ${difficulty}`,
   startMap: (mapBytes: number, mapHash: string, storage: string) => `    Map text ${mapBytes} bytes (sha256 ${mapHash}…), storage: ${storage || 'none'}`,

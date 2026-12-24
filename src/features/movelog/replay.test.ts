@@ -226,7 +226,7 @@ test('a replay recording holds the seed, the first randoms, the stream from page
   const [post] = sink.posts;
   assert.ok(post);
   const log = readLog(sink.bytesOf(post.recording));
-  assert.equal(log.version, 4);
+  assert.equal(log.version, 5);
   assert.deepEqual(log.replay, { seed: 424242, firstRandoms: fake.expectedRandoms(20), randomCallsBefore: 0, complete: true, stock: stock.stock, settings: 'fps=60', ...NO_FLAGS });
   assert.deepEqual(log.streams.map((stream) => [stream.frame, stream.entries.map((entry) => entry.kind)]), [
     [PREAMBLE_FRAME, [STREAM_KIND.random, STREAM_KIND.date, STREAM_KIND.message]],

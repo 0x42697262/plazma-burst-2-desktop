@@ -10,13 +10,14 @@ import { createLogin } from '#features/login/wrapper.ts';
 import { COOKIE_NAME, siteCookiesIn } from '#features/login/keys.ts';
 import { pinCertificates, type PinnedTarget } from '#features/cert_pinning/wrapper.ts';
 import type { ServerPage } from '#features/p2p_host/wrapper.ts';
+import type { FreshSession } from '#features/movelog/wrapper.ts';
 import type { WrapperContext } from './context.ts';
 import type { WrapperFeature } from './feature-types.ts';
 import { WRAPPER_PARTS } from './features.ts';
 import { buildWrapper } from './build-wrapper.ts';
 import { createDevRouter, createInterceptor } from './http/router.ts';
 import { MAIN_WINDOW, FORBIDDEN, UNAVAILABLE } from './platform/constants.ts';
-import { FOLDER_END, HTML_TYPE, HTTPS_SCHEME, INDEX_FILE, NO_STORE, SCRIPT_TYPE, TEXT_ENCODING, callConsoleScript, moduleScriptTag, scriptTag } from './platform/keys.ts';
+import { FOLDER_END, HTML_TYPE, HTTPS_SCHEME, WINDOW_EVENT, INDEX_FILE, NO_STORE, SCRIPT_TYPE, TEXT_ENCODING, callConsoleScript, moduleScriptTag, scriptTag } from './platform/keys.ts';
 import { FILES_TEXT, PAGE_TEXT } from './platform/text.ts';
 import { createKvFile, seedKvFile, type KvFile } from './platform/kv-file.ts';
 import { EDITION_DEFAULTS } from '#shared/editions/defaults.ts';
@@ -81,6 +82,7 @@ export function createClientRuntime(shared: SharedServices, client: GameClient) 
 
   let mainWindow: BrowserWindow | null = null;
   let serverPage: ServerPage | null = null;
+  let fresh: FreshSession<Session> | null = null;
   const gameSession = (): Session => (client.partition ? session.fromPartition(client.partition) : session.defaultSession);
 
   let sessionCookies: { login: string | null; password: string | null; pb2uid: string | null } = { login: null, password: null, pb2uid: null };
@@ -155,11 +157,20 @@ export function createClientRuntime(shared: SharedServices, client: GameClient) 
   const pageScripts = pageCoreOn ? pageCoreScripts + (devConsoleOn ? consoleScripts : '') : null;
   const replayOn = devConsoleOn && (capabilities[CAPABILITY.movelog.replay]?.on ?? false);
   const replayScript = replayOn ? movelogReplayPart?.pageScript() ?? null : null;
+  const runsFresh = replayOn && !isRemoteHost && !isDedicatedHost;
 
   const localContext: PageContext = {
     remote: false,
     name: '',
     fetch: (request) => (isBundled ? gameSession().fetch(request, { bypassCustomProtocolHandlers: true }) : net.fetch(request, { bypassCustomProtocolHandlers: true })),
+    kvFile: devSettings,
+    get window() { return mainWindow; },
+  };
+  const freshContext: PageContext = {
+    remote: false,
+    fresh: true,
+    name: '',
+    fetch: (request) => (fresh ? fresh.session.fetch(request, { bypassCustomProtocolHandlers: true }) : Promise.reject(new Error(TEXT.noFreshSession))),
     kvFile: devSettings,
     get window() { return mainWindow; },
   };
@@ -174,6 +185,7 @@ export function createClientRuntime(shared: SharedServices, client: GameClient) 
 
   async function serveIndex(pageContext: PageContext): Promise<Response> {
     const html = await fs.readFile(path.join(root, INDEX_FILE), TEXT_ENCODING);
+    const freshScripts = pageContext.fresh && fresh ? await fresh.pageScripts() : null;
     const prepared = prepareIndex(html, {
       hooks: hooksOn && wrapper.hooks ? wrapper.hooks.injectIndex : null,
       pageScripts,
@@ -183,8 +195,8 @@ export function createClientRuntime(shared: SharedServices, client: GameClient) 
       remoteNotMarked: remotePlayPart?.notMarked ?? '',
       verbose: log.on(DEBUG_LEVEL) && !isBundled,
       isServer: !!pageContext.server,
-      firstScript: pageContext.remote ? null : replayScript,
-      accountScript: joinTarget() ? login.privateServerScript(client.id) : usesSadburstAccounts ? login.sadburstStartupScript() : usesOfficialGate ? login.gateStartupScript() : null,
+      firstScript: pageContext.remote ? null : freshScripts ?? replayScript,
+      accountScript: pageContext.fresh ? null : joinTarget() ? login.privateServerScript(client.id) : usesSadburstAccounts ? login.sadburstStartupScript() : usesOfficialGate ? login.gateStartupScript() : null,
     });
     for (const error of prepared.errors) log.error(error);
     for (const warning of prepared.warnings) log.warn(warning);
@@ -239,13 +251,21 @@ export function createClientRuntime(shared: SharedServices, client: GameClient) 
       const consoleEntries = devConsoleOn ? [PAGE_CORE_FILE, CONSOLE_BUNDLE_FILE] : [PAGE_CORE_FILE];
       checkPageBundle({ pageDir: PAGE_BUNDLE_DIR, entries: replayScript && movelogReplayPart ? [...consoleEntries, movelogReplayPart.tapFile] : consoleEntries, log });
     }
-    if (!isRemoteHost && !isDedicatedHost && flags.cert_pinning.on) pinCertificates(gameSession(), joinTarget, log);
+    fresh = runsFresh ? movelogReplayPart?.freshSession({
+      client: client.id, normalPartition: client.partition, readerUrl: startUrl + DEV_DIR + ROUTE_NAME.movelogBlank, log,
+      fromPartition: (partition, options) => session.fromPartition(partition, options), BrowserWindow,
+    }) ?? null : null;
+    if (!isRemoteHost && !isDedicatedHost && flags.cert_pinning.on) {
+      pinCertificates(gameSession(), joinTarget, log);
+      if (fresh) pinCertificates(fresh.session, joinTarget, log);
+    }
     await refreshSessionCookies();
     shared.watchCookies(refreshSessionCookies);
     const pageContext = isDedicatedHost ? serverContext : localContext;
     const handler = (request: Request): Promise<Response> => handleRequestLogged(request, pageContext);
     if (isBundled) gameSession().protocol.handle(HTTPS_SCHEME, handler);
     else protocol.handle(HTTPS_SCHEME, handler);
+    fresh?.session.protocol.handle(HTTPS_SCHEME, (request) => handleRequestLogged(request, freshContext));
   }
 
   const install = onceUntilItFails(installOnce);
@@ -256,10 +276,16 @@ export function createClientRuntime(shared: SharedServices, client: GameClient) 
       height: MAIN_WINDOW.height,
       autoHideMenuBar: true,
       title,
-      webPreferences: { backgroundThrottling: false, partition: client.partition ?? undefined },
+      webPreferences: fresh ? { backgroundThrottling: false, session: fresh.session } : { backgroundThrottling: false, partition: client.partition ?? undefined },
     });
     mainWindow = window;
     logPage(window, '', log);
+    const freshSession = fresh;
+    if (freshSession) {
+      window.webContents.on(WINDOW_EVENT.startNavigation, (details) => {
+        if (details.isMainFrame && !details.isSameDocument) freshSession.pageLoadStarts();
+      });
+    }
     if (devConsoleOn) {
       try {
         devSettings.watch();

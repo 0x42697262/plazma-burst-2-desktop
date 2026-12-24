@@ -1,7 +1,8 @@
-import { CHUNK, CHUNK_HEAD_BYTES, FIELD_BIT, FIRST_RANDOMS, SHA256_BYTES, FORMAT_VERSION, LABEL_EVENT_TAGS, LOGIN_HASH_BYTES, RECORDS_PER_FRAME_CHUNK, SLOT_EVENT_TAGS } from '../constants.ts';
+import { CHUNK, CHUNK_HEAD_BYTES, COUNT_OFFSET, FIELD_BIT, FIRST_RANDOMS, SHA256_BYTES, FORMAT_VERSION, LABEL_EVENT_TAGS, LOGIN_HASH_BYTES, RECORDS_PER_FRAME_CHUNK, SLOT_EVENT_TAGS } from '../constants.ts';
 import { MAGIC, NUMBER_KIND, type NumberKind } from '../keys.ts';
 import { ByteWriter, clampI16, clampI8, clampU16, clampU32, clampU8, joinBytes, utf8Of } from './bytes.ts';
-import { CHANGE_LAYOUT, DELTA_KIND, SAMPLE_LAYOUT, hasBit, type EncodedRecord, type EventEntry, type FrameEntry, type Header, type PlayerEntry, type PageState, type ReplayHeader, type StartState, type StoredText, type StreamChunkEntry } from './format.ts';
+import { CHANGE_LAYOUT, DELTA_KIND, SAMPLE_LAYOUT, hasBit, type EncodedRecord, type EventEntry, type FrameEntry, type Header, type PlayerEntry, type PageSession, type PageState, type ReplayHeader, type StartState, type StoredText, type StreamChunkEntry } from './format.ts';
+import { NOT_FRESH } from './session.ts';
 
 const WRITE_NUMBER: Readonly<Record<NumberKind, (writer: ByteWriter, value: number) => void>> = Object.freeze({
   [NUMBER_KIND.u8]: (writer: ByteWriter, value: number) => { writer.u8(clampU8(value)); },
@@ -91,7 +92,16 @@ function writeStorage(writer: ByteWriter, storage: readonly StoredText[]): void 
 export const pageChunk = (page: PageState): Uint8Array => chunk(CHUNK.page, (writer) => {
   writer.f64(page.timeOrigin).f64(page.dateNow).f64(page.performanceNow).string(page.path).u32(clampU32(page.observed));
   writeStorage(writer, page.storage);
+  writeSession(writer, page.session ?? NOT_FRESH);
 });
+
+const countField = (count: number | null): number => (count === null ? 0 : count + COUNT_OFFSET);
+
+function writeSession(writer: ByteWriter, session: PageSession): void {
+  writer.u8(clampU8(session.flags)).varint(session.load).u16(clampU16(session.copied.length));
+  for (const name of session.copied) writer.string(name);
+  writer.varint(countField(session.databases)).varint(countField(session.caches)).varint(countField(session.workers));
+}
 
 export const streamChunk = (stream: StreamChunkEntry): Uint8Array => chunk(CHUNK.stream, (writer) => {
   writer.u32(clampU32(stream.frame)).u8(clampU8(stream.flags)).bytes(stream.bytes);

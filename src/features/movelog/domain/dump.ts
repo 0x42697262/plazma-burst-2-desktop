@@ -2,7 +2,8 @@ import {
   INPUT_VERSION, TASK_VERSION, CONTROL_DECIMALS, CONTROL_SCALE, CROUCH_SCALE, EVENT_TAG, FIELD_BIT, FRAME_FLAG_BIT, MILLISECONDS_PER_SECOND, NO_GUN, POSITION_DECIMALS, POSITION_SCALE,
   SECONDS_DECIMALS, SLOT_EVENT_TAGS, STEP_DECIMALS, STEP_SCALE, VELOCITY_DECIMALS, VELOCITY_SCALE,
 } from '../constants.ts';
-import { DUMP_TEXT, NAMES_TEXT } from '../text.ts';
+import { DUMP_TEXT, NAMES_TEXT, SESSION_TEXT } from '../text.ts';
+import { sessionFactsOf } from './session.ts';
 import { hasBit, type EventEntry, type PageState, type StartState } from './format.ts';
 import { STORAGE_FLAG_BIT } from '../constants.ts';
 import { inertSettingsOf } from './stock.ts';
@@ -63,6 +64,7 @@ function replayLines(log: ParsedLog): string[] {
   return [
     DUMP_TEXT.replay(replay.seed, replay.firstRandoms.length, replay.complete, stockNames(replay.stock), replay.settings),
     ...(log.page ? [pageLine(log.page)] : []),
+    ...(log.page?.session ? [DUMP_TEXT.session(SESSION_TEXT.describe(sessionFactsOf(log.page.session, log.page.storage)))] : []),
     ...(log.start ? [startLine(log.start)] : []),
     ...(replay.features || replay.capabilities ? [DUMP_TEXT.flagsOn(replay.features, replay.capabilities)] : []),
     ...(inert ? [DUMP_TEXT.inert(inert)] : []),

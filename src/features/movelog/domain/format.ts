@@ -51,6 +51,10 @@ export type StartState = Readonly<{
   storage: readonly StoredText[];
 }>;
 
+export type StoredData = Readonly<{ databases: number | null; caches: number | null; workers: number | null }>;
+
+export type PageSession = StoredData & Readonly<{ flags: number; load: number; copied: readonly string[] }>;
+
 export type PageState = Readonly<{
   timeOrigin: number;
   dateNow: number;
@@ -58,6 +62,7 @@ export type PageState = Readonly<{
   path: string;
   observed: number;
   storage: readonly StoredText[];
+  session: PageSession | null;
 }>;
 
 export type StreamChunkEntry = Readonly<{ frame: number; flags: number; bytes: Uint8Array }>;

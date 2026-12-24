@@ -4,7 +4,7 @@ import { StreamWriter } from '../domain/stream.ts';
 import type { InputEntry } from '../domain/input.ts';
 import { TaskTracker } from '../domain/task-tracker.ts';
 import { CONTINUATION, type TaskEntry } from '../domain/task.ts';
-import type { PageState } from '../domain/format.ts';
+import type { PageState, StoredData } from '../domain/format.ts';
 
 type Clock = { now: () => number };
 type RandomSource = { random: () => number };
@@ -26,6 +26,7 @@ export type ReplayTap = Readonly<{
   setScriptSource(source: ScriptSource): void;
   arrival(): number;
   setPageState(state: PageSnapshot): void;
+  setStoredData(found: Partial<StoredData>): void;
   observe(bits: number): void;
   pageState(): PageState | null;
   dateReads(): number;
@@ -64,6 +65,7 @@ export function installReplayTap(scope: TapScope, seed: number, limit: number = 
   let inputControl: InputControl | null = null;
   let scripts: ScriptSource = NO_SCRIPTS;
   let page: PageSnapshot | null = null;
+  let storedData: Partial<StoredData> = {};
   let observed = 0;
   const tracker = new TaskTracker({
     write: (entry) => { stream.task(entry); },
@@ -140,8 +142,9 @@ export function installReplayTap(scope: TapScope, seed: number, limit: number = 
     setScriptSource: (source: ScriptSource) => { scripts = source; },
     arrival: () => nativePerformanceNow.call(scope.performance),
     setPageState: (state: PageSnapshot) => { page = state; },
+    setStoredData: (found: Partial<StoredData>) => { storedData = { ...storedData, ...found }; },
     observe: (bits: number) => { observed |= bits; },
-    pageState: () => (page ? { ...page, observed } : null),
+    pageState: () => (page ? { ...page, observed, session: page.session && { ...page.session, ...storedData } } : null),
     dateReads: () => dateReads,
     performanceReads: () => performanceReads,
     input: (entry: InputEntry, key: unknown = null) => {

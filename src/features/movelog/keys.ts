@@ -1,3 +1,4 @@
+import { SAVE_STORAGE_KEY } from '#kernel/game-save/keys.ts';
 import { EVENT_TARGET_KIND, STREAM_TAG } from './constants.ts';
 
 export const MAGIC = 'PB2ML';
@@ -44,7 +45,16 @@ export const LINE_BREAK = '\n';
 export const COMMAND = Object.freeze({ name: 'movelog' });
 export const REPLAY_TAP_SYMBOL = 'pb2.movelog.replay';
 export const SEED_QUERY = 'seed';
+export const SESSION_QUERY = Object.freeze({ load: 'load', copied: 'copied' });
+export const FRESH_PARTITION_PREFIX = 'movelog-replay-';
+export const COPIED_STORAGE_KEYS: readonly string[] = Object.freeze([SAVE_STORAGE_KEY]);
+export const BLANK_PAGE = '<!doctype html><title></title>';
+export const readStorageScript = (namesJson: string): string => `Object.fromEntries(${namesJson}.map((name) => [name, localStorage.getItem(name)]))`;
+export const setItemCall = (nameJson: string, valueJson: string): string => `localStorage.setItem(${nameJson},${valueJson});`;
+export const copyInScript = (setItemCalls: string): string => `<script>try{localStorage.clear();${setItemCalls}}catch{}</script>`;
 export const SEED_QUERY_JOIN = '?';
+export const ATTRIBUTE_AMPERSAND = /&/g;
+export const ESCAPED_AMPERSAND = '&amp;';
 export const SEED_FLAG = '--random-seed=';
 export const SEED_FLAG_PATTERN = /--random-seed=\S*/g;
 export const JS_FLAGS_SWITCH = 'js-flags';
@@ -123,5 +133,11 @@ export const EVENT_TARGET_CLASSES: readonly (readonly [string, number])[] = Obje
   ['BaseAudioContext', EVENT_TARGET_KIND.audio], ['AudioNode', EVENT_TARGET_KIND.audio], ['Element', EVENT_TARGET_KIND.element],
 ] as const);
 export const PROMISE_THEN = 'then';
+export const PROMISE_CLASS = Object.freeze({ crypto: 'SubtleCrypto', clipboard: 'Clipboard', blob: 'Blob', peerConnection: 'RTCPeerConnection' } as const);
+export const DIGEST_METHOD = 'digest';
+export const CLIPBOARD_METHOD = Object.freeze({ read: 'readText', write: 'writeText' } as const);
+export const BLOB_METHODS: readonly string[] = Object.freeze(['text', 'arrayBuffer', 'bytes']);
+export const PEER_METHODS: readonly string[] = Object.freeze(['createOffer', 'createAnswer', 'setLocalDescription', 'setRemoteDescription', 'addIceCandidate', 'getStats']);
 export const DATA_URL_PROTOCOL = 'data:';
+export const BLOB_URL_PROTOCOL = 'blob:';
 export const DATA_URL_TYPE_END = /^([^;,]*)/;

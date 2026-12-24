@@ -127,15 +127,19 @@ To make one:
 
 1. Start the app with the capability on: `PB2_FEATURES=+movelog.replay npm start` (or
    `"movelog.replay": true` in `data/features.json`). It is off by default because it changes how the
-   page starts (below). From then on the page notes everything from page load by itself: there is nothing
-   to arm before the level except choosing to record.
+   page starts (below): the game runs logged out, in a [fresh session](#a-fresh-session), and progress made
+   while it is on is not kept. From then on the page notes everything from page load by itself: there is
+   nothing to arm before the level except choosing to record. The terminal says
+   `movelog.replay_fresh_session … (page load 1); copied in from the normal session: plazma_burst2 (…)`.
 2. In a menu, before the level: `movelog start --replay` (add `--keep` for every next level). It says the
    recording starts at the next level start. Typing it in the menu loses nothing: the file still holds
    everything since page load.
 3. Start the level and play. `movelog stop` ends it; leaving the level ends it too.
 4. `movelog info 1` shows "Start: at a level start", the difficulty, the save's size, the features on,
-   the input counts, the task marker counts and the storage at page load. `movelog replay` shows what the
-   page noted so far and which scheduling points it marks.
+   the input counts, the task marker counts, the storage at page load and "Session: fresh, in memory, page
+   load 1, copied in: plazma_burst2; at page load 0 cookies, IndexedDB databases 0, Cache Storage caches 0,
+   service workers 0". `movelog replay` shows what the page noted so far, which scheduling points it marks
+   and the same session line.
 
 Typed while a level runs, `movelog start --replay` says the level is already running and starts at the
 next level start (the next level, or the same one started again). `movelog start --replay --now` starts in
@@ -194,10 +198,19 @@ What the capability does, from app start:
   reads after a callback returned (its promise continuations) get a continuation marker. The app's own
   callbacks (the console's ticks, its saves, the recorder's posts) are told apart by the caller's script and
   are marked only when they put something in the stream ([format](../formats/movelog.md#task-markers)).
+  Version 5 also marks the answers of `crypto.subtle.digest` (the game hashes each sprite sheet's text,
+  `spritesheets.js:2350`), the clipboard (`navigator.clipboard` `readText`, `writeText`: the game's text
+  field and match settings, `frame2.js:27146-27170`, `screens/MPCreateMatch.js:456-470`), `Blob` body reads
+  (`text`, `arrayBuffer`, `bytes`: `flash.js:4188`, `libs/socket.io.min.js`) and the `RTCPeerConnection`
+  steps (`createOffer`, `createAnswer`, `setLocalDescription`, `setRemoteDescription`, `addIceCandidate`,
+  `getStats`: `libs/simplepeer.min.js`, peer-to-peer matches), each right before the game's continuation.
 - **Page load (version 4).** When the script starts, before any game script, it keeps the page's storage:
   the save (`localStorage` `plazma_burst2`, the login proof hidden) and `debug` in full, other keys and the
   cookies by name and size only (the `login` and `password` cookies are secrets), the time origin and the
-  path. The PAGE chunk holds them, so a replay from page load starts from the save the game read.
+  path. The PAGE chunk holds them, so a replay from page load starts from the save the game read. Version 5
+  adds whether the page ran in a fresh session, its page load number, what was copied in, and what the
+  script found at its start: the cookies, and (asked at once, answered a moment later) the IndexedDB
+  databases, Cache Storage caches and service workers.
 - **Start state.** At the frame the recording starts, the START chunk holds the game save
   (`localStorage` `plazma_burst2`, with `first_login_proof` hidden; other `localStorage` keys by name and
   size only), the difficulty, the game's settings globals, the map text's SHA-256, the view and stage
@@ -206,6 +219,73 @@ What the capability does, from app start:
 - **Features.** The REPLAY chunk lists the features and capabilities that were on, which feature each
   changed console setting belongs to, and the key binds, so `movelog info` can list the settings that were
   inert because their feature was off.
+
+### A fresh session
+
+Version 5. With `movelog.replay` on, the game window does not use the app's normal browser session. The
+app makes, for the client being played, an in-memory session (an Electron partition named
+`movelog-replay-<client>` without the `persist:` prefix, its HTTP cache off) that is never written to disk
+(`src/features/movelog/adapters/fresh-session.ts`, wired in `src/wrapper/client-runtime.ts`). Before every
+page load of the game window (every main-frame navigation that is not a change of the `#` part: the first
+load, a reload, Play again from the server list), the app:
+
+1. empties that session: every kind of storage (cookies, `localStorage`, IndexedDB, Cache Storage, service
+   workers, file systems, shader cache) and its cache;
+2. reads the save from the normal session: a hidden window in the normal session (the default session, or
+   the Sad Burst clients' own partition) loads an empty page of the game's origin, `__dev/movelogblank`
+   (served only with the capability on; no script runs in it), and reads `localStorage` there; it is closed
+   again at once, and gives up after 10 s;
+3. serves the page with an inline script before the tap script and every game script:
+   `localStorage.clear()`, then the copied keys.
+
+**What is copied in:** `plazma_burst2` alone, the game's save and the only key the game reads
+(`SharedObject.getLocal`, `flash.js:4047-4060`, opened at `frame1.js:457`; Sad Burst 2 uses the same key),
+with the value of `first_login_proof` replaced by `‹redacted›`. The game only writes that value
+(`libs/flash.js:7520-7531`) and sends it only with a save upload, which needs a login; hidden before the
+page gets it, the save in the PAGE chunk is byte for byte the save the page read. **Not copied:** cookies (the
+`login` and `password` cookies above all), every other `localStorage` key (the console's `pb2dev_kv`, Sad
+Burst 2's `auth_token` and remembered login), the sprite-sheet cache in IndexedDB and the HTTP cache. The
+console's settings and binds come from `data/dev-overrides.json` as before.
+
+**Why.** With a login cookie in the session (even with the `login` feature off) the page asks
+`https://www.plazmaburst2.com/pb2/server.php` for the account's network save at start (`flash.js:12-13`,
+`frame1.js:205-233`) and copies the answer into its save (`frame1.js:294-345`); a filled sprite-sheet cache
+(`spritesheets.js:2320-2420`) sends the page another way. Neither answer is in the file, and recording them
+would put account data into it. With no cookie, `frame1.js:207` takes the logged-out branch and asks
+nothing, and the save upload (`frame1.js:394-417`, checked at `:404`) is skipped; with an empty cache, every sprite sheet misses,
+is hashed (`crypto.subtle.digest`), drawn and stored again, the same way every time.
+
+**What changes while it is on:**
+
+- **Logged out.** The game window gets no cookie and no account script: on the official server you play
+  as a guest, and the Sad Burst clients start logged out. The `login` feature's accounts and the server
+  list's cookie handling still work on the normal session, which the game window no longer uses. In
+  multiplayer the game sends the save's `first_uid` at the lobby login, as a logged-out game does.
+- **Progress is not kept.** What the game saves while it is on stays in the in-memory session: the next
+  page load empties it, and quitting the app drops it. Nothing goes back to the normal session: its save,
+  cookies, IndexedDB and caches stay as they were. The app's own files (console settings, maps, netlogs,
+  movelogs) are written as before. To keep progress, play with the capability off.
+- **Requests.** Everything the page loads from the game's folder and `__dev/` is served by the app from
+  disk, in the fresh session as in the normal one. Measured on 2026-12-24 (v1769098419, singleplayer,
+  `jeka01-selfboost` from its map file, a page load and a reload, about 12 s in the level each): two requests
+  left the app, both the game's own and both sent with no cookie (the in-memory session's cookie jar was
+  empty after the level): at page load `GET https://www.plazmaburst2.com/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=…`
+  (a Cloudflare script inlined into the downloaded `index.html`), and about 7 s into a level
+  `POST https://www.plazmaburst2.com/h5/index.php?action=report_error`, the game's performance report
+  (average frame times and the canvas size, `main.js:120-135` → `libs/errors.js:75-127`). No `server.php`
+  request and no network message. Before each page load the hidden window asks `__dev/movelogblank` in the
+  normal session; the app answers it. Multiplayer adds the lobby's socket.io connection.
+- **The same path every time.** In that run both page loads started with 0 cookies, 0 IndexedDB databases,
+  0 caches and 0 service workers; both recordings hold the same 964 asset markers (fetch answers, body
+  reads, image loads, digests) with the same paths, 11 sprite-sheet cache reads that found nothing, 11
+  SHA-256 digests and 380 decoded sounds; only the order of parallel arrivals differs, which the markers
+  hold.
+- **Not fresh:** the dedicated host (`npm run p2p-host`) keeps its normal, logged-in session; its PAGE chunk
+  says the session was not fresh. A page whose old document wrote to storage after the emptying and before
+  the new one started would show it in the PAGE chunk's counts.
+
+The terminal logs `movelog.replay_fresh_session` at each page load (its number and the copied keys' sizes),
+and `movelog.replay_copy_failed` when the save could not be read: the page then starts with no save.
 
 Why the script comes first: the game keeps its own copy of `Date.now` in an `ENTER_FRAME` check that
 reloads the page when `Date.now` is no longer that function (`frame2.js:27725-27752`; on in
@@ -224,7 +304,8 @@ What it holds and does not:
 - **It holds other players' data.** Received messages carry other players' nicknames, chat, positions
   and match details. Only the parts netlog hides are hidden: passwords in `AUTHENTICATE`, `JOIN_MATCH`
   and `CREATE_MATCH`. It also holds your game save (its `first_login` included, the login proof hidden)
-  and what you typed into the game's chat. Share a replay recording as you would a netlog.
+  and what you typed into the game's chat, and the text the game pasted from the clipboard (its Ctrl+V; a
+  paste by the app's own code keeps only its size). Share a replay recording as you would a netlog.
 - **The app's own clock reads are left out** while it runs its frame hooks, ticks, input handlers and
   commands (`src/console/kernel/core/tool-time.ts`); its random calls are counted apart (kind 4), because
   they move the sequence on. Reads by the app's code outside those (a `fetch` answer, the page core's
@@ -258,4 +339,6 @@ load (about 120 KB in that run, 45 KB in version 3) and 16 KB for the page and s
 `PB2_FEATURES=-movelog`: no `movelog` command, no settings, nothing sampled, the routes answer 404.
 `-movelog.record` keeps reading earlier recordings; `-movelog.files` keeps recording.
 `movelog.replay` is off unless turned on; off, the app adds no seed, `index.html` gets no tap script,
-nothing is tapped, `movelog replay` says it is off and `movelog start --replay` is refused.
+nothing is tapped, there is no `movelog replay` command (`movelog` prints its usage) and
+`movelog start --replay` is refused; the game window
+uses the normal session, logged in as before, and `__dev/movelogblank` answers 404.

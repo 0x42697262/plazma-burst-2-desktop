@@ -1,11 +1,12 @@
-# The movement log, format v4
+# The movement log, format v5
 
 The file the `movelog` feature writes ([movelog](../features/movelog.md)): every recorded player's movement
 and inputs, once per game frame. A replay recording (`movelog start --replay`) also holds what a replay
 needs to run the unmodified game again with the same inputs: the random seed, every clock read, every
 received network message, every input event the page got and every console command, in order, with a marker
-for the task each of them belongs to (version 4), the page's storage at page load (version 4) and the state at
-its start (the game save, difficulty, settings, which features were on). This page is the source
+for the task each of them belongs to (version 4), the page's storage at page load (version 4), whether the page
+ran in a fresh session and what was copied into it (version 5) and the state at its start (the game save,
+difficulty, settings, which features were on). This page is the source
 of truth for the format; the writer and the reader in `src/features/movelog/domain/` follow it.
 
 Binary, not compressed, little-endian throughout. File name:
@@ -48,7 +49,7 @@ one or two bytes a coordinate.
 | Bytes | Value |
 |---|---|
 | 5 | magic, ASCII `PB2ML` (Plazma Burst 2 movement log) |
-| 1 | format version, u8 = 4 |
+| 1 | format version, u8 = 5 |
 | … | chunks, to the end of the file |
 
 ## Chunks
@@ -229,8 +230,10 @@ An event comes after the FRAME chunk of its frame. A file without an end event w
 
 Version 2 adds the chunks below; version 3 adds input entries to the stream, the START chunk and four
 fields at the end of REPLAY, and stores repeated `performance.now` values more compactly; version 4 adds task
-markers to the stream (tags 18 to 24) and the PAGE chunk. A version 4 reader reads versions 1 to 3: a version 2
-REPLAY chunk ends after `settings`, and a version 3 file has no PAGE chunk and no task markers. A recording made without `--replay` has neither, and is a version 1
+markers to the stream (tags 18 to 24) and the PAGE chunk; version 5 adds the session fields at the end of PAGE,
+resource markers 11 to 19, observed bits 11 to 14, and stores a `blob:` URL as `blob:` alone. A version 5
+reader reads versions 1 to 4: a version 4 PAGE chunk ends after its storage, a version 2 REPLAY chunk ends
+after `settings`, and a version 3 file has no PAGE chunk and no task markers. A recording made without `--replay` has neither, and is a version 1
 file in all but its version byte. A version 2 reader reads version 1 files.
 
 ### REPLAY (type 6)
@@ -360,7 +363,10 @@ Version 4. A marker says which task the page runs; every entry after it, up to t
 that task. The tap script notes them at the page's scheduling points, before any game script runs: it
 replaces `requestAnimationFrame`, `setTimeout`, `setInterval`, `fetch`, the `Response` body readers
 (`arrayBuffer`, `text`, `json`, `blob`, `bytes`, `formData`), `decodeAudioData`,
-`EventTarget.prototype.addEventListener` and `removeEventListener`, and the `on…` handler properties of the
+`EventTarget.prototype.addEventListener` and `removeEventListener`, and (version 5) `SubtleCrypto.digest`,
+`Clipboard.readText` and `writeText`, the `Blob` readers (`text`, `arrayBuffer`, `bytes`) and the
+`RTCPeerConnection` steps (`createOffer`, `createAnswer`, `setLocalDescription`, `setRemoteDescription`,
+`addIceCandidate`, `getStats`), and the `on…` handler properties of the
 window, `Document`, `HTMLElement`, `HTMLBodyElement`, `HTMLMediaElement`, `XMLHttpRequest`, `WebSocket`,
 `RTCDataChannel`, `RTCPeerConnection`, the IndexedDB requests, transactions and databases, `FileReader`,
 `MessagePort`, `Worker` and the audio context and sources. Each replacement calls the original with the same
@@ -378,8 +384,9 @@ When a marker is written:
 - **An input event** (tags 1 to 17) noted while no observed callback runs starts its own task: it is the
   marker, and the game's listeners for that event add none. Noted while a callback runs, it is part of that
   task (it fired from inside it).
-- **An asset arrives** (`fetch` answered, a body read, a sound decoded): a resource marker is written as the
-  promise settles, before the game's own `await` or `then` continues. The tap adds its reaction to the
+- **An asset arrives** (`fetch` answered, a body read, a sound decoded) **or another promise the game waits for
+  settles** (version 5: a digest, a clipboard read or write, a blob read, a peer connection step): a resource
+  marker is written as the promise settles, before the game's own `await` or `then` continues. The tap adds its reaction to the
   promise the browser returned before handing that promise to the game, so its reaction runs right before
   the game's and the game's continuation is not delayed.
 - **An entry comes when no observed callback runs:** a script marker when the page is evaluating a script
@@ -406,12 +413,12 @@ Resource marker:
 
 | Field | Type | Meaning |
 |---|---|---|
-| what | u8 | 1 `fetch` answered (headers), 2 a body read finished, 3 a fetch or body read failed, 4 an image loaded, 5 an image failed, 6 a sound or video element event, 7 an `XMLHttpRequest` `load`, 8 an `XMLHttpRequest` `error`, `timeout` or `abort`, 9 `decodeAudioData` finished, 10 it failed |
+| what | u8 | 1 `fetch` answered (headers), 2 a body read finished, 3 a fetch or body read failed, 4 an image loaded, 5 an image failed, 6 a sound or video element event, 7 an `XMLHttpRequest` `load`, 8 an `XMLHttpRequest` `error`, `timeout` or `abort`, 9 `decodeAudioData` finished, 10 it failed; version 5: 11 `crypto.subtle.digest` finished, 12 it failed, 13 `navigator.clipboard.readText` answered, 14 `writeText` finished, 15 either failed, 16 a `Blob` read finished, 17 it failed, 18 an `RTCPeerConnection` step finished, 19 it failed |
 | flags | u8 | bit 0 app: the app's code asked for it; bit 1 the URL had a query string, which is not stored |
-| path | text | the URL without its query and fragment: relative to the page's folder when under it (`flash_export/guns.png`), else origin and path; a `data:` URL keeps only `data:` and its media type |
-| size | varint | bytes + 1, 0 unknown: for 1 the `Content-Length` header; for 2 the body's bytes (UTF-8 bytes for text); for 7 the response's; for 9 and 10 the encoded sound's |
+| path | text | the URL without its query and fragment: relative to the page's folder when under it (`flash_export/guns.png`), else origin and path; a `data:` URL keeps only `data:` and its media type; a `blob:` URL keeps only `blob:` (version 5; its id is random in every run); empty for 11 to 19 |
+| size | varint | bytes + 1, 0 unknown: for 1 the `Content-Length` header; for 2 the body's bytes (UTF-8 bytes for text); for 7 the response's; for 9 and 10 the encoded sound's; for 11 the hashed data's; for 13 the text read (UTF-8); for 14 the text written; for 16 the result's |
 | arrival | f64 | `performance.now()` when it arrived, read with the original function: not a game read, not in the counts |
-| detail | text | for 2 and 3 the body reader's name (`text`, `arrayBuffer` …); for 6 the event type (`loadeddata`, `canplaythrough`, `error` …); for 8 the event type |
+| detail | text | for 2 and 3 the body reader's name (`text`, `arrayBuffer` …); for 6 the event type (`loadeddata`, `canplaythrough`, `error` …); for 8 the event type; for 11 the algorithm (`SHA-256`); for 13 the text the game read, empty when the app's code read it; for 15, 16, 17, 18 and 19 the method's name |
 | width, height | 2 × varint | for 4 only: `naturalWidth`, `naturalHeight` |
 
 Event target kinds: 0 window, 1 document, 2 element, 3 image, 4 sound or video element, 5 `XMLHttpRequest`,
@@ -465,7 +472,8 @@ Storage: the game reads its save from `localStorage` `plazma_burst2` (`SharedObj
 by `‹redacted›` (bit 0) when it has one. Every other `localStorage` key is listed by name and length with
 bit 1 and no text: the app's own settings, and in the Sad Burst clients keys that may hold a saved login.
 Not stored: the sprite sheet cache in IndexedDB (`localforage`, `spritesheets.js:2320`), which only holds
-pictures, and the `login` and `password` cookies (`flash.js:12-13`).
+pictures, and the `login` and `password` cookies (`flash.js:12-13`). In a fresh session (version 5, see PAGE)
+both are empty at page load.
 
 ### PAGE (type 9)
 
@@ -478,12 +486,23 @@ REPLAY. The tap script takes it when it starts, before any game script.
 | Date.now | f64 | `Date.now()` when the tap started, read with the original: not in the stream |
 | performance.now | f64 | `performance.now()` at the same time |
 | path | string | `location.pathname` of the page (no query): the anti-tamper scan and the client's behavior depend on it |
-| observed | u32 | which scheduling points the tap wraps: bit 0 animation frames, 1 timeouts, 2 intervals, 3 event listeners, 4 `on…` handlers, 5 `fetch`, 6 response bodies, 7 audio decoding, 8 scripts, 9 app callers told apart by the stack |
+| observed | u32 | which scheduling points the tap wraps: bit 0 animation frames, 1 timeouts, 2 intervals, 3 event listeners, 4 `on…` handlers, 5 `fetch`, 6 response bodies, 7 audio decoding, 8 scripts, 9 app callers told apart by the stack, 10 reserved; version 5: 11 `crypto.subtle.digest`, 12 the clipboard, 13 `Blob` reads, 14 `RTCPeerConnection` steps |
 | storage count | u16 | |
 | storage | … | as in START: `localStorage` `plazma_burst2` (the save the game reads at `frame1.js:457`) in full with `first_login_proof` hidden; `debug` (read by `libs/simplepeer.min.js`) in full; every other `localStorage` key by name and size (bit 1); every cookie the page can read by name and size (bits 1 and 2), as the game's `login` and `password` cookies (`flash.js:12-13`) are secrets |
 
+| session flags | u8 | version 5: bit 0 fresh: the page ran in the app's in-memory replay session, emptied of every kind of storage and its cache before this page load, with only the keys below copied in from the normal session ([fresh session](../features/movelog.md#a-fresh-session)); 0 the app's normal session (the dedicated host). Bits 1-7 reserved, 0 |
+| page load | varint | version 5: which page load of the fresh session this is, 1 the first; 0 when not fresh |
+| copied count | u16 | version 5 |
+| copied | count × string | version 5: the `localStorage` keys copied in from the normal session before any script ran: `plazma_burst2` (with `first_login_proof` already `‹redacted›`, so its text in storage above is exactly what the page had), or none when the normal session has no save. Nothing else is copied: no cookie, no other key, no IndexedDB, no cache |
+| IndexedDB databases | varint | version 5: how many `indexedDB.databases()` listed, asked when the tap started (before any game script), + 1; 0 unknown (no answer when the chunk was written) |
+| Cache Storage caches | varint | version 5: the same for `caches.keys()` |
+| service workers | varint | version 5: the same for `navigator.serviceWorker.getRegistrations()` |
+
+The cookies at page load are the storage items with bit 2. A fresh page load has none.
+
 Not stored: the sprite sheet cache in IndexedDB (pictures, `spritesheets.js:2320`); whether each read found
-something is in the event markers of its requests (result kind and size).
+something is in the event markers of its requests (result kind and size). In a fresh session it is empty at
+page load (IndexedDB databases 0), so every read finds nothing.
 
 ## Filter
 

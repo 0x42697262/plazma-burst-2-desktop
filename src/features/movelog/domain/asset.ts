@@ -1,5 +1,5 @@
 import { STORED_RESULT } from '../constants.ts';
-import { DATA_URL_PROTOCOL, DATA_URL_TYPE_END, DEVTOOLS_FRAME, LINE_BREAK, PATH_SEPARATOR, STACK_LOCATION } from '../keys.ts';
+import { BLOB_URL_PROTOCOL, DATA_URL_PROTOCOL, DATA_URL_TYPE_END, DEVTOOLS_FRAME, LINE_BREAK, PATH_SEPARATOR, STACK_LOCATION } from '../keys.ts';
 
 export type AssetPath = Readonly<{ path: string; hadQuery: boolean }>;
 export type StackRules = Readonly<{ tapFile: string; appFolder: string }>;
@@ -15,6 +15,7 @@ export function assetPathOf(url: string, base: string): AssetPath {
   } catch {
     return { path: '', hadQuery: false };
   }
+  if (parsed.protocol === BLOB_URL_PROTOCOL) return { path: BLOB_URL_PROTOCOL, hadQuery: false };
   if (parsed.protocol === DATA_URL_PROTOCOL) return { path: DATA_URL_PROTOCOL + (DATA_URL_TYPE_END.exec(parsed.pathname)?.[1] ?? ''), hadQuery: false };
   const hadQuery = parsed.search !== '';
   const folder = page.pathname.slice(0, page.pathname.lastIndexOf(PATH_SEPARATOR) + 1);
